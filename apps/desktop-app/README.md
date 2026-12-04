@@ -19,7 +19,7 @@ This folder is versioned and changelogged **independently** from the other apps 
 monorepo — see [`CHANGELOG.md`](CHANGELOG.md) for this app's own history,
 [`../floor-app/CHANGELOG.md`](../floor-app/CHANGELOG.md) for the floor-app's (the
 tablet/SYMBOL build), and [`../../api/CHANGELOG.md`](../../api/CHANGELOG.md) for the
-shared backend's. All three share the same `../../api` (Azure Functions backend +
+shared backend's. All three share the same `../../api` (Express backend +
 Prisma/MySQL database) and `../../shared` (TypeScript types) at the repo root — this
 folder only holds the desktop-specific frontend.
 

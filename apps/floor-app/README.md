@@ -20,11 +20,11 @@
 
 ## Why This Exists
 
-I spent 20 years in warehouse operations and retail management — including inventory control and quality assurance at Target Distribution, and five years as a store manager in convenience retail. PalletIQ is built from that experience, specifically the operational middle layer of a warehouse that most WMS demo projects skip over: not receiving, not shipping, but everything that happens to a pallet between those two events.
+I've spent ~20 years across retail and warehouse operations, including ~9 years in inventory control and quality assurance at a Target distribution center and 11 years at a convenience-store chain, rising to Store Leader. PalletIQ is informed by that experience, specifically the operational middle layer of a warehouse that most WMS demo projects skip over: not receiving, not shipping, but everything that happens to a pallet between those two events.
 
 Most portfolio inventory projects model inventory at the item level — "we have 40 units of SKU 12345" — and stop there. That's not how a real warehouse works. A real warehouse tracks inventory **by location**, handles partial cartons and loose units alongside full pallets, and has to account for things like a pallet getting moved mid-shift, a location going bad, or a worker needing to override a system suggestion because they can see something the system can't.
 
-PalletIQ is designed as a focused improvement on a real system I used for years. It keeps the parts that worked, fixes the friction points that didn't, and adds one genuinely new feature (Stage Aisle) that the original system never had.
+PalletIQ is an independent project: it isn't affiliated with Target and runs on synthetic data. It's my answer to the question "what would floor inventory software look like if it were designed around the people using it?", and it adds one feature (Stage Aisle) that the systems I've used didn't have.
 
 ---
 
@@ -63,7 +63,7 @@ See the **Explicitly Out of Scope** section of [`outline.md`](../../Documentatio
 | Layer | Technology |
 |---|---|
 | Frontend | React 18, TypeScript, Vite, TailwindCSS |
-| API | Azure Functions (TypeScript / Node.js) |
+| API | Express (TypeScript / Node.js), via a thin Azure-Functions-style handler shim (`api/lib/functionsRuntime.ts`) |
 | Hosting | Local (developer laptop, LAN-served to demo devices — see GitHub #139) |
 | Database | Self-hosted MySQL, local demo phase (see GitHub #139) |
 | ORM | Prisma |
@@ -74,7 +74,7 @@ See the **Explicitly Out of Scope** section of [`outline.md`](../../Documentatio
 > "TROUBLESHOOTING" comment block first — it's a checklist for whether something didn't
 > carry over correctly in that engine switch, before assuming the query logic is wrong.
 
-This is an intentionally all-TypeScript stack. A `shared/` package defines types once — a `Pallet` or a `Location` — and both the React frontend and the Azure Functions backend import the same definitions. A change to a data shape is a compile error in both places at once, not a runtime surprise.
+This is an intentionally all-TypeScript stack. A `shared/` package defines types once — a `Pallet` or a `Location` — and both the React frontend and the Express backend import the same definitions. A change to a data shape is a compile error in both places at once, not a runtime surprise.
 
 ---
 
@@ -85,7 +85,7 @@ versioned pieces in this monorepo — see the repo root [`README.md`](../../READ
 for the full picture. From this app's own perspective:
 
 - **`src/`** (this folder) — the React app, built with Vite.
-- **`../../api/`** — Azure Functions, one per route, sharing a Prisma client singleton
+- **`../../api/`** — an Express server, one handler file per route group, sharing a Prisma client singleton
   against a self-hosted MySQL instance (local demo phase — see GitHub #139). Its own
   independent version/changelog: [`../../api/CHANGELOG.md`](../../api/CHANGELOG.md).
 - **`../../shared/`** — TypeScript types and constants imported by this app, the API,
@@ -95,12 +95,12 @@ for the full picture. From this app's own perspective:
   [`../desktop-app/CHANGELOG.md`](../desktop-app/CHANGELOG.md)) but sharing this same
   API and `shared/`. Scaffold only as of writing.
 
-This app and the Azure Functions API run locally on the developer's laptop for the demo phase (see GitHub #139), the API served over the LAN to the tablet. Azure Static Web Apps hosting/deploy is not currently wired up (its GitHub Actions workflow was removed alongside the database migration); re-pointing at Azure SWA and/or Azure SQL remains straightforward if this goes to a hosted deployment later.
+This app and the Express API run locally on the developer's laptop for the demo phase (see GitHub #139), the API served over the LAN to the tablet. Azure Static Web Apps hosting/deploy is not currently wired up (its GitHub Actions workflow was removed alongside the database migration); re-pointing at Azure SWA and/or Azure SQL remains straightforward if this goes to a hosted deployment later.
 
 A few architectural decisions worth calling out for anyone reviewing this as a portfolio piece:
 
 - **Location-level inventory**, not item-level. The `Pallet` model holds a nullable Aisle/Bin/Level reference to the `Location` it's stored at (not the reverse), so a pallet's location is always found by reading that pallet's own FK — guaranteeing a pallet can never appear to exist in two places at once. A single `Location` can hold more than one `Pallet` at a time (e.g. Bulk storage), which is why the relationship is one-to-many, not the other way around. Quantities are tracked in three units simultaneously (Pallets, Cartons, SSPs) because real warehouse locations can hold any combination of full pallets, full cartons, and loose units.
-- **Reservation locking with server-side timeout cleanup.** When a worker is directed to a put-away location, that location is locked (`Reserved`) and the worker's screen is locked to that transaction. A timer-triggered Azure Function clears stale reservations after five minutes, so a dropped connection or a worker walking away doesn't permanently strand a location.
+- **Reservation locking with server-side timeout cleanup.** When a worker is directed to a put-away location, that location is locked (`Reserved`) and the worker's screen is locked to that transaction. A server-side timer job clears stale reservations after five minutes, so a dropped connection or a worker walking away doesn't permanently strand a location.
 - **An activity log designed for queries, not just storage.** Every meaningful transaction (puts, pulls, moves, holds, pallet edits) writes to a database table rather than a flat log file, specifically so it can be filtered by location, pallet, item, or user — and so a logged reference can link back to the live record it describes.
 - **Pallet quantity units.** The `Pallet` table carries a `cartonsPerPallet` field — the number of cartons that make up one full pallet of that specific load, fixed at creation (receiving or Pallet Reinstate) and backfilled onto every pre-existing row — used to convert between pallet-count and carton-count for bulk locations holding multiple complete pallets (added v1.6.11).
 
@@ -108,7 +108,7 @@ A few architectural decisions worth calling out for anyone reviewing this as a p
 
 ## How This Was Built
 
-This project was designed and built in close collaboration with Claude (Anthropic), working through the functional design conversationally before any code was written — starting from the existing Target System's behavior, identifying what to keep and what to improve, and only then translating that into a tech stack, a data model, and a build plan. The full design conversation is reflected in [`outline.md`](../../Documentation/outline.md), which was written before implementation began.
+This project was designed and built in close collaboration with Claude (Anthropic), working through the functional design conversationally before any code was written — starting from how warehouse floor work actually happens, identifying what floor tools tend to get right and wrong, and only then translating that into a tech stack, a data model, and a build plan. The full design conversation is reflected in [`outline.md`](../../Documentation/outline.md), which was written before implementation began.
 
 ---
 
@@ -119,11 +119,10 @@ root [`README.md`](../../README.md) for the full picture). From the repo root:
 
 ```
 palletiq/
-├── api/                       Azure Functions (Node/TypeScript) — own package.json/CHANGELOG.md
-│   ├── functions/             One file per route
+├── api/                       Express API (Node/TypeScript) — own package.json/CHANGELOG.md
+│   ├── functions/             One handler file per route group
 │   ├── lib/                   Prisma client, JWT, shared helpers
-│   ├── prisma/                schema.prisma, migrations, seed scripts
-│   └── host.json
+│   └── prisma/                schema.prisma, migrations, seed scripts
 ├── apps/
 │   ├── floor-app/             This app — the SYMBOL tablet build
 │   │   ├── src/
@@ -158,4 +157,4 @@ palletiq/
 
 ## Status
 
-**v1.0.0 — feature-complete.** All 11 phases of the original build plan are done: every core screen is built, the app is deployed to Azure Static Web Apps, and the audio alert system (the last open item) shipped in this release. `../../Documentation/Development/initialBuildTasks.md` is kept as a historical record of that build plan; it's no longer updated. Ongoing work — bugs and feature-change requests surfaced during testing — is tracked in [`CHANGELOG.md`](CHANGELOG.md)'s `Unreleased — Reported Issues` section, grouped by screen.
+**v1.0.0 — feature-complete.** All 11 phases of the original build plan are done: every core screen is built, the app was deployed to Azure Static Web Apps at the time (it now runs locally — see GitHub #139), and the audio alert system (the last open item) shipped in this release. `../../Documentation/Development/initialBuildTasks.md` is kept as a historical record of that build plan; it's no longer updated. Ongoing work — bugs and feature-change requests surfaced during testing — is tracked in [`CHANGELOG.md`](CHANGELOG.md)'s `Unreleased — Reported Issues` section, grouped by screen.

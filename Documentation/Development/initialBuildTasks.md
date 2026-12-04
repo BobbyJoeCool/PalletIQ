@@ -1,3 +1,5 @@
+> **Historical record (not updated).** This is the original v1.0 build plan. The stack has since changed: the API now runs on Express (not Azure Functions) and the database is self-hosted MySQL (not Azure SQL) — see GitHub #139 and the repo root README.
+
 # PalletIQ — Build Plan
 
 ## Table of Contents
