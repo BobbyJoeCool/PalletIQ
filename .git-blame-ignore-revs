@@ -1,0 +1,5 @@
+# Formatting-only commits for `git blame` to skip. GitHub's blame view reads this file
+# automatically; locally, run once: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Re-indent the repo with tabs (Prettier, printWidth 100) — #247
+8e96d70e33465b412094d5309d0852c5a0c5cf10
