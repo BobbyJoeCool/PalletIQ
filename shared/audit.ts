@@ -8,7 +8,7 @@ export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
 /** @returns true if the value is one of the lookup types above */
 export function isAuditEntityType(value: unknown): value is AuditEntityType {
-  return typeof value === 'string' && (AUDIT_ENTITY_TYPES as readonly string[]).includes(value);
+	return typeof value === 'string' && (AUDIT_ENTITY_TYPES as readonly string[]).includes(value);
 }
 
 /**
@@ -17,17 +17,17 @@ export function isAuditEntityType(value: unknown): value is AuditEntityType {
  * `ddd-cc-iiii` DPCI, canonical CID, zNumber.
  */
 export interface AuditRef {
-  type: AuditEntityType;
-  id: string;
+	type: AuditEntityType;
+	id: string;
 }
 
 /** One line of a record's current-state summary; `ref` makes its value a chip. */
 export interface AuditSummaryField {
-  label: string;
-  value: string;
-  ref?: AuditRef;
-  /** True when `value` is an ISO 8601 timestamp, to be shown in the viewer's local time. */
-  isTime?: boolean;
+	label: string;
+	value: string;
+	ref?: AuditRef;
+	/** True when `value` is an ISO 8601 timestamp, to be shown in the viewer's local time. */
+	isTime?: boolean;
 }
 
 /** Which table a trail entry came from. */
@@ -35,37 +35,37 @@ export type AuditSource = 'ACTIVITY' | 'CONTAINER' | 'SCAN';
 
 /** One event in a trail, whatever table it was stored in. */
 export interface AuditEntry {
-  /** Unique within a trail (source + row id). */
-  key: string;
-  /** ISO 8601 timestamp. */
-  timestamp: string;
-  source: AuditSource;
-  /** The stored action/event type code (e.g. `PUT`, `HOLD_PLACE`, `PULLED`). */
-  action: string;
-  userId: string | null;
-  palletId: number | null;
-  /** 8-digit location ID, when the event names a full location. */
-  location: string | null;
-  /** `ddd-cc-iiii`. */
-  dpci: string | null;
-  /** Canonical CID. */
-  cid: string | null;
-  /** Reason code as prefix+number (e.g. `W70`), when the event carries one. */
-  reason: string | null;
-  /** The event's own extra fields, as stored. */
-  details: Record<string, unknown> | null;
+	/** Unique within a trail (source + row id). */
+	key: string;
+	/** ISO 8601 timestamp. */
+	timestamp: string;
+	source: AuditSource;
+	/** The stored action/event type code (e.g. `PUT`, `HOLD_PLACE`, `PULLED`). */
+	action: string;
+	userId: string | null;
+	palletId: number | null;
+	/** 8-digit location ID, when the event names a full location. */
+	location: string | null;
+	/** `ddd-cc-iiii`. */
+	dpci: string | null;
+	/** Canonical CID. */
+	cid: string | null;
+	/** Reason code as prefix+number (e.g. `W70`), when the event carries one. */
+	reason: string | null;
+	/** The event's own extra fields, as stored. */
+	details: Record<string, unknown> | null;
 }
 
 /** A looked-up record: its current state and its history, newest first. */
 export interface AuditResult {
-  type: AuditEntityType;
-  /** Canonical identifier of what was found. */
-  id: string;
-  title: string;
-  fields: AuditSummaryField[];
-  trail: AuditEntry[];
-  /** True when the history was longer than {@link AUDIT_TRAIL_LIMIT} and was cut off. */
-  truncated: boolean;
+	type: AuditEntityType;
+	/** Canonical identifier of what was found. */
+	id: string;
+	title: string;
+	fields: AuditSummaryField[];
+	trail: AuditEntry[];
+	/** True when the history was longer than {@link AUDIT_TRAIL_LIMIT} and was cut off. */
+	truncated: boolean;
 }
 
 /** Most trail entries one lookup returns. */

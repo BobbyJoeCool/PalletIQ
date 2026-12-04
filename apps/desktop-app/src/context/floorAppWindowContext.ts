@@ -10,11 +10,11 @@ import { createContext, useContext } from 'react';
 export type FloorAppWindowState = 'unopened' | 'visible' | 'hidden';
 
 export interface FloorAppWindowContextValue {
-  state: FloorAppWindowState;
-  /** Opens the window, or brings it back if hidden. */
-  show: () => void;
-  /** Takes the window off screen without ending the floor app (minimize and close both). */
-  hide: () => void;
+	state: FloorAppWindowState;
+	/** Opens the window, or brings it back if hidden. */
+	show: () => void;
+	/** Takes the window off screen without ending the floor app (minimize and close both). */
+	hide: () => void;
 }
 
 /** Context object only — the provider component lives in FloorAppWindowProvider.tsx. */
@@ -22,7 +22,7 @@ export const FloorAppWindowContext = createContext<FloorAppWindowContextValue | 
 
 /** Hook returning the Floor App window's state and controls; requires the provider. */
 export function useFloorAppWindow(): FloorAppWindowContextValue {
-  const ctx = useContext(FloorAppWindowContext);
-  if (!ctx) throw new Error('useFloorAppWindow must be used inside FloorAppWindowProvider');
-  return ctx;
+	const ctx = useContext(FloorAppWindowContext);
+	if (!ctx) throw new Error('useFloorAppWindow must be used inside FloorAppWindowProvider');
+	return ctx;
 }

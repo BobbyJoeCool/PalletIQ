@@ -18,19 +18,20 @@ export const FIELD_SCOPE_ATTR = 'data-field-scope';
 
 /** Props a field box spreads onto its clickable element. */
 export function fieldBoxAttrs(active: boolean): Record<string, string | undefined> {
-  return { [FIELD_ATTR]: '', [ACTIVE_ATTR]: active ? 'true' : undefined };
+	return { [FIELD_ATTR]: '', [ACTIVE_ATTR]: active ? 'true' : undefined };
 }
 
 /** The element the sequence lives in: the last (topmost) open modal scope, else the page. */
 function sequenceRoot(): ParentNode {
-  const scopes = document.querySelectorAll(`[${FIELD_SCOPE_ATTR}]`);
-  return scopes.length > 0 ? scopes[scopes.length - 1] : document;
+	const scopes = document.querySelectorAll(`[${FIELD_SCOPE_ATTR}]`);
+	return scopes.length > 0 ? scopes[scopes.length - 1] : document;
 }
 
 /** Enabled, visible field boxes in document order. */
 export function sequenceFields(): HTMLButtonElement[] {
-  return Array.from(sequenceRoot().querySelectorAll<HTMLButtonElement>(`button[${FIELD_ATTR}]`))
-    .filter((b) => !b.disabled && b.offsetParent !== null);
+	return Array.from(
+		sequenceRoot().querySelectorAll<HTMLButtonElement>(`button[${FIELD_ATTR}]`)
+	).filter((b) => !b.disabled && b.offsetParent !== null);
 }
 
 /**
@@ -39,15 +40,18 @@ export function sequenceFields(): HTMLButtonElement[] {
  * @returns true if a field was activated
  */
 export function moveField(direction: 'next' | 'prev'): boolean {
-  const fields = sequenceFields();
-  if (fields.length === 0) return false;
-  const current = fields.findIndex((b) => b.hasAttribute(ACTIVE_ATTR));
-  if (current !== -1 && fields.length === 1) return false;
-  const nextIndex = current === -1
-    ? (direction === 'next' ? 0 : fields.length - 1)
-    : (current + (direction === 'next' ? 1 : -1) + fields.length) % fields.length;
-  fields[nextIndex].click();
-  return true;
+	const fields = sequenceFields();
+	if (fields.length === 0) return false;
+	const current = fields.findIndex((b) => b.hasAttribute(ACTIVE_ATTR));
+	if (current !== -1 && fields.length === 1) return false;
+	const nextIndex =
+		current === -1
+			? direction === 'next'
+				? 0
+				: fields.length - 1
+			: (current + (direction === 'next' ? 1 : -1) + fields.length) % fields.length;
+	fields[nextIndex].click();
+	return true;
 }
 
 /**
@@ -59,10 +63,10 @@ export function moveField(direction: 'next' | 'prev'): boolean {
  * deliberate jump elsewhere still focuses that field directly.
  */
 export function advanceField(): void {
-  const from = sequenceFields().find((b) => b.hasAttribute(ACTIVE_ATTR)) ?? null;
-  setTimeout(() => {
-    const fields = sequenceFields();
-    const i = from ? fields.indexOf(from) : -1;
-    if (i !== -1 && i + 1 < fields.length) fields[i + 1].click();
-  }, 50);
+	const from = sequenceFields().find((b) => b.hasAttribute(ACTIVE_ATTR)) ?? null;
+	setTimeout(() => {
+		const fields = sequenceFields();
+		const i = from ? fields.indexOf(from) : -1;
+		if (i !== -1 && i + 1 < fields.length) fields[i + 1].click();
+	}, 50);
 }

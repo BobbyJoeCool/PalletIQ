@@ -5,11 +5,11 @@ export type Role = 'ADMIN' | 'MANAGER' | 'LEAD' | 'IM' | 'WORKER';
 
 /** Rank order, lowest to highest: WORKER → IM → LEAD → MANAGER → ADMIN. */
 export const ROLE_RANK: Record<Role, number> = {
-  WORKER:  1,
-  IM:      2,
-  LEAD:    3,
-  MANAGER: 4,
-  ADMIN:   5,
+	WORKER: 1,
+	IM: 2,
+	LEAD: 3,
+	MANAGER: 4,
+	ADMIN: 5,
 };
 
 /**
@@ -18,12 +18,12 @@ export const ROLE_RANK: Record<Role, number> = {
  * @param minRole - the minimum role required
  */
 export function hasMinRole(userRole: Role, minRole: Role): boolean {
-  return ROLE_RANK[userRole] >= ROLE_RANK[minRole];
+	return ROLE_RANK[userRole] >= ROLE_RANK[minRole];
 }
 
 /** Type guard for a role string read from an untyped source (JWT payload, DB column). */
 export function isRole(value: unknown): value is Role {
-  return typeof value === 'string' && value in ROLE_RANK;
+	return typeof value === 'string' && value in ROLE_RANK;
 }
 
 /** Home-department id that grants ICQA's elevated access regardless of the user's role. */
@@ -46,7 +46,7 @@ export const DESKTOP_MIN_ROLE: Role = 'LEAD';
  * @returns true if the user may use the desktop app
  */
 export function isDesktopEligible(role: Role, departmentId: string): boolean {
-  return hasMinRole(role, DESKTOP_MIN_ROLE) || departmentId === ICQA_DEPARTMENT_ID;
+	return hasMinRole(role, DESKTOP_MIN_ROLE) || departmentId === ICQA_DEPARTMENT_ID;
 }
 
 /**
@@ -60,5 +60,5 @@ export function isDesktopEligible(role: Role, departmentId: string): boolean {
  * @returns true if the user has OM-level authority
  */
 export function hasOmOrIcqaAuthority(role: Role, departmentId: string): boolean {
-  return hasMinRole(role, 'MANAGER') || departmentId === ICQA_DEPARTMENT_ID;
+	return hasMinRole(role, 'MANAGER') || departmentId === ICQA_DEPARTMENT_ID;
 }

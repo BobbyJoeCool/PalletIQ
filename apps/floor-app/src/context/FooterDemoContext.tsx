@@ -1,8 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
 
 interface FooterDemoContextValue {
-  demoSlot: React.ReactNode;
-  registerDemoSlot: (id: string, content: React.ReactNode) => void;
+	demoSlot: React.ReactNode;
+	registerDemoSlot: (id: string, content: React.ReactNode) => void;
 }
 
 const FooterDemoContext = createContext<FooterDemoContextValue | null>(null);
@@ -27,49 +36,42 @@ const FooterDemoContext = createContext<FooterDemoContextValue | null>(null);
  * recently registered non-null entry.
  */
 export function FooterDemoProvider({ children }: { children: React.ReactNode }) {
-  const [registrations, setRegistrations] = useState<Map<string, React.ReactNode>>(new Map());
+	const [registrations, setRegistrations] = useState<Map<string, React.ReactNode>>(new Map());
 
-  /** Registers (or clears, via `content: null`) one caller's own footer demo content, keyed
-   *  by that caller's own stable id — never touches any other caller's registration. */
-  const registerDemoSlot = useCallback((id: string, content: React.ReactNode) => {
-    setRegistrations((prev) => {
-      if (content == null) {
-        if (!prev.has(id)) return prev; // no-op — avoids an extra render for an already-clear caller
-        const next = new Map(prev);
-        next.delete(id);
-        return next;
-      }
-      // Delete-then-set (rather than a plain overwriting set) so this id moves to the end
-      // of the Map's iteration order — insertion order is what "most recently registered"
-      // below relies on.
-      const next = new Map(prev);
-      next.delete(id);
-      next.set(id, content);
-      return next;
-    });
-  }, []);
+	/** Registers (or clears, via `content: null`) one caller's own footer demo content, keyed
+	 *  by that caller's own stable id — never touches any other caller's registration. */
+	const registerDemoSlot = useCallback((id: string, content: React.ReactNode) => {
+		setRegistrations((prev) => {
+			if (content == null) {
+				if (!prev.has(id)) return prev; // no-op — avoids an extra render for an already-clear caller
+				const next = new Map(prev);
+				next.delete(id);
+				return next;
+			}
+			// Delete-then-set (rather than a plain overwriting set) so this id moves to the end
+			// of the Map's iteration order — insertion order is what "most recently registered"
+			// below relies on.
+			const next = new Map(prev);
+			next.delete(id);
+			next.set(id, content);
+			return next;
+		});
+	}, []);
 
-  // The most recently registered non-null entry. In normal operation at most one entry
-  // ever exists (only one field is truly focused/active at a time), so this only matters
-  // during the brief window where two callers' registrations genuinely overlap.
-  const demoSlot = useMemo(() => {
-    const values = [...registrations.values()];
-    return values.length > 0 ? values[values.length - 1] : null;
-  }, [registrations]);
+	// The most recently registered non-null entry. In normal operation at most one entry
+	// ever exists (only one field is truly focused/active at a time), so this only matters
+	// during the brief window where two callers' registrations genuinely overlap.
+	const demoSlot = useMemo(() => {
+		const values = [...registrations.values()];
+		return values.length > 0 ? values[values.length - 1] : null;
+	}, [registrations]);
 
-  // Memoized so consumers (via useContext) only re-render when demoSlot actually
-  // changes — an inline object literal here would recreate the context value on
-  // every FooterDemoProvider render, forcing every consumer to re-render too.
-  const value = useMemo(
-    () => ({ demoSlot, registerDemoSlot }),
-    [demoSlot, registerDemoSlot],
-  );
+	// Memoized so consumers (via useContext) only re-render when demoSlot actually
+	// changes — an inline object literal here would recreate the context value on
+	// every FooterDemoProvider render, forcing every consumer to re-render too.
+	const value = useMemo(() => ({ demoSlot, registerDemoSlot }), [demoSlot, registerDemoSlot]);
 
-  return (
-    <FooterDemoContext.Provider value={value}>
-      {children}
-    </FooterDemoContext.Provider>
-  );
+	return <FooterDemoContext.Provider value={value}>{children}</FooterDemoContext.Provider>;
 }
 
 /**
@@ -78,9 +80,9 @@ export function FooterDemoProvider({ children }: { children: React.ReactNode }) 
  * Must be called inside a FooterDemoProvider; throws if used outside.
  */
 export function useFooterDemo(): FooterDemoContextValue {
-  const ctx = useContext(FooterDemoContext);
-  if (!ctx) throw new Error('useFooterDemo must be used inside FooterDemoProvider');
-  return ctx;
+	const ctx = useContext(FooterDemoContext);
+	if (!ctx) throw new Error('useFooterDemo must be used inside FooterDemoProvider');
+	return ctx;
 }
 
 /**
@@ -96,19 +98,21 @@ export function useFooterDemo(): FooterDemoContextValue {
  * @param content - React node to display in the footer demo area, or null for no buttons
  */
 export function useDemoSlot(content: React.ReactNode) {
-  const { registerDemoSlot } = useFooterDemo();
-  const id = useId();
-  const contentRef = useRef(content);
-  contentRef.current = content;
+	const { registerDemoSlot } = useFooterDemo();
+	const id = useId();
+	const contentRef = useRef(content);
+	contentRef.current = content;
 
-  useEffect(() => {
-    registerDemoSlot(id, contentRef.current);
-    return () => { registerDemoSlot(id, null); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+	useEffect(() => {
+		registerDemoSlot(id, contentRef.current);
+		return () => {
+			registerDemoSlot(id, null);
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
-  // Re-sync when content changes (e.g. screen transitions between states).
-  useEffect(() => {
-    registerDemoSlot(id, content);
-  }, [id, content, registerDemoSlot]);
+	// Re-sync when content changes (e.g. screen transitions between states).
+	useEffect(() => {
+		registerDemoSlot(id, content);
+	}, [id, content, registerDemoSlot]);
 }

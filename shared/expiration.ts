@@ -11,9 +11,9 @@ export type ExpirationClass = 'TOO_SOON' | 'NEEDS_CONFIRM' | 'OK';
 
 /** Returns `now` plus `months` calendar months (Date#setMonth semantics). */
 function monthsFrom(now: Date, months: number): Date {
-  const d = new Date(now.getTime());
-  d.setMonth(d.getMonth() + months);
-  return d;
+	const d = new Date(now.getTime());
+	d.setMonth(d.getMonth() + months);
+	return d;
 }
 
 /**
@@ -22,7 +22,7 @@ function monthsFrom(now: Date, months: number): Date {
  * @param now - reference "now" (injectable for tests)
  */
 export function classifyExpirationDate(date: Date, now: Date = new Date()): ExpirationClass {
-  if (date < monthsFrom(now, EXPIRATION_MIN_MONTHS)) return 'TOO_SOON';
-  if (date < monthsFrom(now, EXPIRATION_CONFIRM_MONTHS)) return 'NEEDS_CONFIRM';
-  return 'OK';
+	if (date < monthsFrom(now, EXPIRATION_MIN_MONTHS)) return 'TOO_SOON';
+	if (date < monthsFrom(now, EXPIRATION_CONFIRM_MONTHS)) return 'NEEDS_CONFIRM';
+	return 'OK';
 }

@@ -30,67 +30,68 @@ import { serializeActivityRow } from '../lib/activityLog.js';
  * @throws 400 INVALID_INPUT if a provided filter is malformed
  */
 async function getActivity(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const locationParam = params.get('location');
-  const palletIdParam = params.get('palletId');
-  const dpciParam = params.get('dpci');
-  const userParam = params.get('user');
-  const hoursBackParam = params.get('hoursBack');
+	const params = new URL(req.url).searchParams;
+	const locationParam = params.get('location');
+	const palletIdParam = params.get('palletId');
+	const dpciParam = params.get('dpci');
+	const userParam = params.get('user');
+	const hoursBackParam = params.get('hoursBack');
 
-  const where: {
-    locationAisle?: number;
-    locationBin?: number;
-    palletId?: number;
-    dept?: number;
-    class?: number;
-    item?: number;
-    userId?: string;
-    timestamp?: { gte: Date };
-  } = {};
+	const where: {
+		locationAisle?: number;
+		locationBin?: number;
+		palletId?: number;
+		dept?: number;
+		class?: number;
+		item?: number;
+		userId?: string;
+		timestamp?: { gte: Date };
+	} = {};
 
-  if (locationParam) {
-    const parsed = parseLocationBarcode(locationParam);
-    if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-    where.locationAisle = parsed.aisle;
-    where.locationBin = parsed.bin;
-  }
+	if (locationParam) {
+		const parsed = parseLocationBarcode(locationParam);
+		if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+		where.locationAisle = parsed.aisle;
+		where.locationBin = parsed.bin;
+	}
 
-  if (palletIdParam) {
-    const palletId = parseInt(palletIdParam, 10);
-    if (isNaN(palletId)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-    where.palletId = palletId;
-  }
+	if (palletIdParam) {
+		const palletId = parseInt(palletIdParam, 10);
+		if (isNaN(palletId)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+		where.palletId = palletId;
+	}
 
-  if (dpciParam) {
-    const parsed = parseDpci(dpciParam);
-    if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-    where.dept = parsed.dept;
-    where.class = parsed.class;
-    where.item = parsed.item;
-  }
+	if (dpciParam) {
+		const parsed = parseDpci(dpciParam);
+		if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+		where.dept = parsed.dept;
+		where.class = parsed.class;
+		where.item = parsed.item;
+	}
 
-  if (userParam) where.userId = userParam;
+	if (userParam) where.userId = userParam;
 
-  if (hoursBackParam) {
-    const hoursBack = Number(hoursBackParam);
-    if (isNaN(hoursBack) || hoursBack <= 0) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-    where.timestamp = { gte: new Date(Date.now() - hoursBack * 60 * 60 * 1000) };
-  }
+	if (hoursBackParam) {
+		const hoursBack = Number(hoursBackParam);
+		if (isNaN(hoursBack) || hoursBack <= 0)
+			throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+		where.timestamp = { gte: new Date(Date.now() - hoursBack * 60 * 60 * 1000) };
+	}
 
-  const entries = await prisma.activityLog.findMany({
-    where,
-    orderBy: { timestamp: 'desc' },
-    take: 200,
-  });
+	const entries = await prisma.activityLog.findMany({
+		where,
+		orderBy: { timestamp: 'desc' },
+		take: 200,
+	});
 
-  return entries.map(serializeActivityRow); // shared serializer (#218)
+	return entries.map(serializeActivityRow); // shared serializer (#218)
 }
 
 app.http('getActivity', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'activity',
-  handler: withHandler(getActivity),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'activity',
+	handler: withHandler(getActivity),
 });

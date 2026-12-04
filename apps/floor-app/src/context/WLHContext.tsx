@@ -1,13 +1,13 @@
 import { createContext, useContext, useState } from 'react';
 
 interface WLHContextValue {
-  /** The most recently resolved Single-mode location id (canonical 8-digit
-   *  Aisle+Bin+Level), or null if none has been resolved this session yet. Deliberately
-   *  just the id, not a cached details object — `HoldPanel` re-fetches the location's own
-   *  live status/hold/contraction from this id on mount, so a stale cached object never
-   *  has the chance to show outdated hold state after navigating back. */
-  locationId: string | null;
-  setLocationId: (id: string | null) => void;
+	/** The most recently resolved Single-mode location id (canonical 8-digit
+	 *  Aisle+Bin+Level), or null if none has been resolved this session yet. Deliberately
+	 *  just the id, not a cached details object — `HoldPanel` re-fetches the location's own
+	 *  live status/hold/contraction from this id on mount, so a stale cached object never
+	 *  has the chance to show outdated hold state after navigating back. */
+	locationId: string | null;
+	setLocationId: (id: string | null) => void;
 }
 
 const WLHContext = createContext<WLHContextValue | null>(null);
@@ -25,17 +25,15 @@ const WLHContext = createContext<WLHContextValue | null>(null);
  * rest of the authenticated tree when the session token is cleared.
  */
 export function WLHProvider({ children }: { children: React.ReactNode }) {
-  const [locationId, setLocationId] = useState<string | null>(null);
-  return (
-    <WLHContext.Provider value={{ locationId, setLocationId }}>
-      {children}
-    </WLHContext.Provider>
-  );
+	const [locationId, setLocationId] = useState<string | null>(null);
+	return (
+		<WLHContext.Provider value={{ locationId, setLocationId }}>{children}</WLHContext.Provider>
+	);
 }
 
 /** Hook that returns the current WLH context: the last-resolved Single-mode location id. Must be called inside a WLHProvider; throws if used outside. */
 export function useWLH(): WLHContextValue {
-  const ctx = useContext(WLHContext);
-  if (!ctx) throw new Error('useWLH must be used inside WLHProvider');
-  return ctx;
+	const ctx = useContext(WLHContext);
+	if (!ctx) throw new Error('useWLH must be used inside WLHProvider');
+	return ctx;
 }

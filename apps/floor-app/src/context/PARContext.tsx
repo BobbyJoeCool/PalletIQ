@@ -1,12 +1,17 @@
 import { createContext, useContext, useState } from 'react';
 
-export interface PARItemLookup { dpci: string; descShort: string; requiresExpirationDate: boolean; storageCode: string }
+export interface PARItemLookup {
+	dpci: string;
+	descShort: string;
+	requiresExpirationDate: boolean;
+	storageCode: string;
+}
 
 interface PARContextValue {
-  /** The most recently resolved DPCI/UPC lookup, or null if none has been loaded this
-   *  session yet. */
-  item: PARItemLookup | null;
-  setItem: (i: PARItemLookup | null) => void;
+	/** The most recently resolved DPCI/UPC lookup, or null if none has been loaded this
+	 *  session yet. */
+	item: PARItemLookup | null;
+	setItem: (i: PARItemLookup | null) => void;
 }
 
 const PARContext = createContext<PARContextValue | null>(null);
@@ -28,17 +33,13 @@ const PARContext = createContext<PARContextValue | null>(null);
  * cleared.
  */
 export function PARProvider({ children }: { children: React.ReactNode }) {
-  const [item, setItem] = useState<PARItemLookup | null>(null);
-  return (
-    <PARContext.Provider value={{ item, setItem }}>
-      {children}
-    </PARContext.Provider>
-  );
+	const [item, setItem] = useState<PARItemLookup | null>(null);
+	return <PARContext.Provider value={{ item, setItem }}>{children}</PARContext.Provider>;
 }
 
 /** Hook that returns the current PAR context: the last-resolved item. Must be called inside a PARProvider; throws if used outside. */
 export function usePAR(): PARContextValue {
-  const ctx = useContext(PARContext);
-  if (!ctx) throw new Error('usePAR must be used inside PARProvider');
-  return ctx;
+	const ctx = useContext(PARContext);
+	if (!ctx) throw new Error('usePAR must be used inside PARProvider');
+	return ctx;
 }

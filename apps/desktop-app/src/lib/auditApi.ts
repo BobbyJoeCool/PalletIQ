@@ -3,12 +3,12 @@ import { apiFetch } from './api';
 
 /** What a pane asks for: an entity type, its identifier, and (aisle only) a narrowing. */
 export interface AuditQuery {
-  type: AuditEntityType;
-  id: string;
-  binStart?: string;
-  binEnd?: string;
-  levelStart?: string;
-  levelEnd?: string;
+	type: AuditEntityType;
+	id: string;
+	binStart?: string;
+	binEnd?: string;
+	levelStart?: string;
+	levelEnd?: string;
 }
 
 /**
@@ -21,10 +21,10 @@ export interface AuditQuery {
  *   `INVALID_CID_FORMAT`, `NO_DESKTOP_ACCESS`, `UNAUTHORIZED` or `REQUEST_FAILED`
  */
 export function fetchAudit(token: string, query: AuditQuery): Promise<AuditResult> {
-  const params = new URLSearchParams({ type: query.type, id: query.id.trim() });
-  for (const key of ['binStart', 'binEnd', 'levelStart', 'levelEnd'] as const) {
-    const value = query[key]?.trim();
-    if (value) params.set(key, value);
-  }
-  return apiFetch<AuditResult>(`/api/audit?${params.toString()}`, token);
+	const params = new URLSearchParams({ type: query.type, id: query.id.trim() });
+	for (const key of ['binStart', 'binEnd', 'levelStart', 'levelEnd'] as const) {
+		const value = query[key]?.trim();
+		if (value) params.set(key, value);
+	}
+	return apiFetch<AuditResult>(`/api/audit?${params.toString()}`, token);
 }

@@ -8,11 +8,11 @@ import type { HttpResponseInit } from './functionsRuntime.js';
  * @returns Azure Functions HTTP response init object
  */
 export function json(body: unknown, status = 200): HttpResponseInit {
-  return {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  };
+	return {
+		status,
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(body),
+	};
 }
 
 /**
@@ -30,17 +30,20 @@ export function json(body: unknown, status = 200): HttpResponseInit {
  * @returns An Azure Functions HttpHandler that catches and formats thrown errors
  */
 export function withHandler(
-  fn: (req: import('./functionsRuntime.js').HttpRequest, ctx: import('./functionsRuntime.js').InvocationContext) => Promise<unknown>,
+	fn: (
+		req: import('./functionsRuntime.js').HttpRequest,
+		ctx: import('./functionsRuntime.js').InvocationContext
+	) => Promise<unknown>
 ): import('./functionsRuntime.js').HttpHandler {
-  return async (req, ctx) => {
-    try {
-      const result = await fn(req, ctx);
-      return json(result);
-    } catch (err) {
-      const status = (err as { status?: number }).status ?? 500;
-      const code = err instanceof Error ? err.message : 'INTERNAL_ERROR';
-      const data = (err as { data?: Record<string, unknown> }).data;
-      return json({ error: code, ...data }, status);
-    }
-  };
+	return async (req, ctx) => {
+		try {
+			const result = await fn(req, ctx);
+			return json(result);
+		} catch (err) {
+			const status = (err as { status?: number }).status ?? 500;
+			const code = err instanceof Error ? err.message : 'INTERNAL_ERROR';
+			const data = (err as { data?: Record<string, unknown> }).data;
+			return json({ error: code, ...data }, status);
+		}
+	};
 }

@@ -1,9 +1,13 @@
 import { createContext, useContext, useReducer, type Dispatch } from 'react';
-import { putSessionReducer, type PutSessionAction, type PutSessionState } from '../lib/putSessionState';
+import {
+	putSessionReducer,
+	type PutSessionAction,
+	type PutSessionState,
+} from '../lib/putSessionState';
 
 interface SDPContextValue {
-  session: PutSessionState;
-  dispatch: Dispatch<PutSessionAction>;
+	session: PutSessionState;
+	dispatch: Dispatch<PutSessionAction>;
 }
 
 const SDPContext = createContext<SDPContextValue | null>(null);
@@ -17,13 +21,13 @@ const SDPContext = createContext<SDPContextValue | null>(null);
  * logout, since ProtectedRoute unmounts this provider with the authenticated tree.
  */
 export function SDPProvider({ children }: { children: React.ReactNode }) {
-  const [session, dispatch] = useReducer(putSessionReducer, { phase: 'entry' });
-  return <SDPContext.Provider value={{ session, dispatch }}>{children}</SDPContext.Provider>;
+	const [session, dispatch] = useReducer(putSessionReducer, { phase: 'entry' });
+	return <SDPContext.Provider value={{ session, dispatch }}>{children}</SDPContext.Provider>;
 }
 
 /** The SDP put session store. Must be called inside SDPProvider. */
 export function useSDP(): SDPContextValue {
-  const ctx = useContext(SDPContext);
-  if (!ctx) throw new Error('useSDP must be used inside SDPProvider');
-  return ctx;
+	const ctx = useContext(SDPContext);
+	if (!ctx) throw new Error('useSDP must be used inside SDPProvider');
+	return ctx;
 }

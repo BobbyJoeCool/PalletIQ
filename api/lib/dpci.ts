@@ -1,7 +1,7 @@
 export interface ParsedDpci {
-  dept: number;
-  class: number;
-  item: number;
+	dept: number;
+	class: number;
+	item: number;
 }
 
 /**
@@ -11,16 +11,16 @@ export interface ParsedDpci {
  * isn't exactly 9 digits once dashes are removed, so callers can choose their own error.
  */
 export function parseDpci(input: string): ParsedDpci | null {
-  const digits = input.replace(/-/g, '');
-  if (!/^\d{9}$/.test(digits)) return null;
-  return {
-    dept: parseInt(digits.slice(0, 3), 10),
-    class: parseInt(digits.slice(3, 5), 10),
-    item: parseInt(digits.slice(5, 9), 10),
-  };
+	const digits = input.replace(/-/g, '');
+	if (!/^\d{9}$/.test(digits)) return null;
+	return {
+		dept: parseInt(digits.slice(0, 3), 10),
+		class: parseInt(digits.slice(3, 5), 10),
+		item: parseInt(digits.slice(5, 9), 10),
+	};
 }
 
 /** Formats dept/class/item into the display DPCI string: `ddd-cc-iiii`, zero-padded. */
 export function formatDpci(dept: number, cls: number, item: number): string {
-  return `${String(dept).padStart(3, '0')}-${String(cls).padStart(2, '0')}-${String(item).padStart(4, '0')}`;
+	return `${String(dept).padStart(3, '0')}-${String(cls).padStart(2, '0')}-${String(item).padStart(4, '0')}`;
 }

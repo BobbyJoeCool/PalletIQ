@@ -14,12 +14,12 @@ const MAX_ATTEMPTS = 20;
  *   astronomically unlikely given ~90M possible values, but bounded for safety.
  */
 export async function generateUniquePid(): Promise<number> {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const pid = Math.floor(Math.random() * (PID_MAX - PID_MIN + 1)) + PID_MIN;
-    const existing = await prisma.pallet.findUnique({ where: { pid }, select: { pid: true } });
-    if (!existing) return pid;
-  }
-  throw Object.assign(new Error('PID_GENERATION_FAILED'), { status: 500 });
+	for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+		const pid = Math.floor(Math.random() * (PID_MAX - PID_MIN + 1)) + PID_MIN;
+		const existing = await prisma.pallet.findUnique({ where: { pid }, select: { pid: true } });
+		if (!existing) return pid;
+	}
+	throw Object.assign(new Error('PID_GENERATION_FAILED'), { status: 500 });
 }
 
 /**
@@ -29,5 +29,5 @@ export async function generateUniquePid(): Promise<number> {
  *   own NaN check so each can choose its error response
  */
 export function coercePalletId(raw: number | string): number {
-  return typeof raw === 'string' ? parseInt(raw, 10) : raw;
+	return typeof raw === 'string' ? parseInt(raw, 10) : raw;
 }

@@ -27,15 +27,15 @@ const getSecret = () => Buffer.from(process.env.JWT_SECRET!, 'utf-8');
  * @throws 401 UNAUTHORIZED if the header is missing or the token is invalid/expired
  */
 export async function requireAuth(req: HttpRequest): Promise<JwtPayload> {
-  const token = req.headers.get('x-auth-token');
-  if (!token) throw Object.assign(new Error('UNAUTHORIZED'), { status: 401 });
+	const token = req.headers.get('x-auth-token');
+	if (!token) throw Object.assign(new Error('UNAUTHORIZED'), { status: 401 });
 
-  try {
-    const { payload } = await jwtVerify(token, getSecret());
-    return { zNumber: payload.zNumber as string, role: payload.role as Role };
-  } catch {
-    throw Object.assign(new Error('UNAUTHORIZED'), { status: 401 });
-  }
+	try {
+		const { payload } = await jwtVerify(token, getSecret());
+		return { zNumber: payload.zNumber as string, role: payload.role as Role };
+	} catch {
+		throw Object.assign(new Error('UNAUTHORIZED'), { status: 401 });
+	}
 }
 
 /**
@@ -47,7 +47,7 @@ export async function requireAuth(req: HttpRequest): Promise<JwtPayload> {
  * @throws 403 FORBIDDEN if the user's role is below the required minimum
  */
 export function requireRole(payload: JwtPayload, minRole: Role): void {
-  if (!hasMinRole(payload.role, minRole)) {
-    throw Object.assign(new Error('FORBIDDEN'), { status: 403 });
-  }
+	if (!hasMinRole(payload.role, minRole)) {
+		throw Object.assign(new Error('FORBIDDEN'), { status: 403 });
+	}
 }

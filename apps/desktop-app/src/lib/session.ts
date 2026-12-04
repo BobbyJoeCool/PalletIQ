@@ -11,8 +11,8 @@ const TOKEN_KEY = 'palletiq_desktop_token';
 const USER_KEY = 'palletiq_desktop_user';
 
 export interface StoredSession {
-  token: string;
-  user: DesktopUser;
+	token: string;
+	user: DesktopUser;
 }
 
 /**
@@ -23,23 +23,21 @@ export interface StoredSession {
  * @returns expiry as epoch milliseconds, or null if the token is malformed or has no `exp`
  */
 export function tokenExpiryMs(token: string): number | null {
-  try {
-    const payloadSegment = token.split('.')[1];
-    // JWT segments are base64url; atob needs standard base64.
-    const payload: unknown = JSON.parse(
-      atob(payloadSegment.replace(/-/g, '+').replace(/_/g, '/'))
-    );
-    const exp = (payload as { exp?: unknown } | null)?.exp;
-    return typeof exp === 'number' ? exp * 1000 : null;
-  } catch {
-    return null;
-  }
+	try {
+		const payloadSegment = token.split('.')[1];
+		// JWT segments are base64url; atob needs standard base64.
+		const payload: unknown = JSON.parse(atob(payloadSegment.replace(/-/g, '+').replace(/_/g, '/')));
+		const exp = (payload as { exp?: unknown } | null)?.exp;
+		return typeof exp === 'number' ? exp * 1000 : null;
+	} catch {
+		return null;
+	}
 }
 
 /** Removes any persisted desktop session. */
 export function clearStoredSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
+	localStorage.removeItem(TOKEN_KEY);
+	localStorage.removeItem(USER_KEY);
 }
 
 /**
@@ -48,8 +46,8 @@ export function clearStoredSession(): void {
  * @param session - the token and user from a successful login
  */
 export function writeStoredSession(session: StoredSession): void {
-  localStorage.setItem(TOKEN_KEY, session.token);
-  localStorage.setItem(USER_KEY, JSON.stringify(session.user));
+	localStorage.setItem(TOKEN_KEY, session.token);
+	localStorage.setItem(USER_KEY, JSON.stringify(session.user));
 }
 
 /**
@@ -60,23 +58,23 @@ export function writeStoredSession(session: StoredSession): void {
  * @returns the stored session, or null if there is none worth restoring
  */
 export function loadStoredSessionPruningExpired(): StoredSession | null {
-  const token = localStorage.getItem(TOKEN_KEY);
-  const rawUser = localStorage.getItem(USER_KEY);
-  if (!token || !rawUser) {
-    clearStoredSession();
-    return null;
-  }
+	const token = localStorage.getItem(TOKEN_KEY);
+	const rawUser = localStorage.getItem(USER_KEY);
+	if (!token || !rawUser) {
+		clearStoredSession();
+		return null;
+	}
 
-  const expiry = tokenExpiryMs(token);
-  if (expiry === null || expiry <= Date.now()) {
-    clearStoredSession();
-    return null;
-  }
+	const expiry = tokenExpiryMs(token);
+	if (expiry === null || expiry <= Date.now()) {
+		clearStoredSession();
+		return null;
+	}
 
-  try {
-    return { token, user: JSON.parse(rawUser) as DesktopUser };
-  } catch {
-    clearStoredSession();
-    return null;
-  }
+	try {
+		return { token, user: JSON.parse(rawUser) as DesktopUser };
+	} catch {
+		clearStoredSession();
+		return null;
+	}
 }

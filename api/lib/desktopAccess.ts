@@ -6,7 +6,7 @@ import { isDesktopEligible, hasOmOrIcqaAuthority } from '../../shared/roles.js';
 
 /** A desktop user: the token's identity plus the home department, read from the DB. */
 export interface DesktopActor extends JwtPayload {
-  departmentId: string;
+	departmentId: string;
 }
 
 /**
@@ -24,18 +24,18 @@ export interface DesktopActor extends JwtPayload {
  *   403 NO_DESKTOP_ACCESS if the user is not desktop-eligible
  */
 export async function requireDesktopAccess(req: HttpRequest): Promise<DesktopActor> {
-  const auth = await requireAuth(req);
+	const auth = await requireAuth(req);
 
-  const user = await prisma.user.findUnique({
-    where: { zNumber: auth.zNumber },
-    select: { role: true, departmentId: true },
-  });
-  if (!user) throw Object.assign(new Error('UNAUTHORIZED'), { status: 401 });
+	const user = await prisma.user.findUnique({
+		where: { zNumber: auth.zNumber },
+		select: { role: true, departmentId: true },
+	});
+	if (!user) throw Object.assign(new Error('UNAUTHORIZED'), { status: 401 });
 
-  if (!isDesktopEligible(auth.role, user.departmentId)) {
-    throw Object.assign(new Error('NO_DESKTOP_ACCESS'), { status: 403 });
-  }
-  return { ...auth, departmentId: user.departmentId };
+	if (!isDesktopEligible(auth.role, user.departmentId)) {
+		throw Object.assign(new Error('NO_DESKTOP_ACCESS'), { status: 403 });
+	}
+	return { ...auth, departmentId: user.departmentId };
 }
 
 /**
@@ -46,7 +46,7 @@ export async function requireDesktopAccess(req: HttpRequest): Promise<DesktopAct
  * @throws 403 FORBIDDEN otherwise
  */
 export function requireOmOrIcqa(actor: DesktopActor): void {
-  if (!hasOmOrIcqaAuthority(actor.role, actor.departmentId)) {
-    throw Object.assign(new Error('FORBIDDEN'), { status: 403 });
-  }
+	if (!hasOmOrIcqaAuthority(actor.role, actor.departmentId)) {
+		throw Object.assign(new Error('FORBIDDEN'), { status: 403 });
+	}
 }

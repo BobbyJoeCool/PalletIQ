@@ -12,10 +12,10 @@ const RED_PCT = 60;
  * @returns a CSS colour value
  */
 export function goalPercentColor(percent: number): string {
-  if (percent >= GOAL_PCT) return 'var(--success)';
-  if (percent <= RED_PCT) return 'var(--error)';
-  const greenShare = ((percent - RED_PCT) / (GOAL_PCT - RED_PCT)) * 100;
-  return `color-mix(in oklch, var(--success) ${greenShare.toFixed(1)}%, var(--error))`;
+	if (percent >= GOAL_PCT) return 'var(--success)';
+	if (percent <= RED_PCT) return 'var(--error)';
+	const greenShare = ((percent - RED_PCT) / (GOAL_PCT - RED_PCT)) * 100;
+	return `color-mix(in oklch, var(--success) ${greenShare.toFixed(1)}%, var(--error))`;
 }
 
 /**
@@ -23,10 +23,10 @@ export function goalPercentColor(percent: number): string {
  * `goalPercentColor`. Renders "—" when there is no goal to measure against.
  */
 export function GoalPercent({ percent }: { percent: number | null }) {
-  if (percent == null) return <>—</>;
-  return (
-    <span className="font-semibold" style={{ color: goalPercentColor(percent) }}>
-      {Math.round(percent)}%
-    </span>
-  );
+	if (percent == null) return <>—</>;
+	return (
+		<span className="font-semibold" style={{ color: goalPercentColor(percent) }}>
+			{Math.round(percent)}%
+		</span>
+	);
 }

@@ -13,8 +13,8 @@ const ERR_ABORTED = -3;
 
 /** The parts of Electron's `<webview>` element this component calls. */
 interface WebviewControls {
-  send: (channel: string, ...args: unknown[]) => Promise<void>;
-  reload: () => void;
+	send: (channel: string, ...args: unknown[]) => Promise<void>;
+	reload: () => void;
 }
 
 /**
@@ -22,7 +22,7 @@ interface WebviewControls {
  * @returns true if it has Electron's webview methods (it does not in a plain browser)
  */
 function hasWebviewControls<T extends HTMLElement>(element: T): element is T & WebviewControls {
-  return 'send' in element && 'reload' in element;
+	return 'send' in element && 'reload' in element;
 }
 
 /**
@@ -30,7 +30,7 @@ function hasWebviewControls<T extends HTMLElement>(element: T): element is T & W
  * @returns true if it is a message the guest page sent to this host
  */
 function isGuestMessage(event: Event): event is Event & { channel: string } {
-  return 'channel' in event && typeof event.channel === 'string';
+	return 'channel' in event && typeof event.channel === 'string';
 }
 
 /**
@@ -38,14 +38,14 @@ function isGuestMessage(event: Event): event is Event & { channel: string } {
  * @returns true if it reports a failed load carrying an error code
  */
 function isLoadFailure(event: Event): event is Event & { errorCode: number; isMainFrame: boolean } {
-  return 'errorCode' in event && typeof event.errorCode === 'number' && 'isMainFrame' in event;
+	return 'errorCode' in event && typeof event.errorCode === 'number' && 'isMainFrame' in event;
 }
 
 interface FloorAppWebviewProps {
-  /** URL of the floor app build to embed. */
-  url: string;
-  /** Whether the window is on screen — keyboard focus follows it. */
-  visible: boolean;
+	/** URL of the floor app build to embed. */
+	url: string;
+	/** Whether the window is on screen — keyboard focus follows it. */
+	visible: boolean;
 }
 
 /**
@@ -59,79 +59,79 @@ interface FloorAppWebviewProps {
  * It stays mounted while hidden; that is what preserves the floor app's place.
  */
 export function FloorAppWebview({ url, visible }: FloorAppWebviewProps) {
-  const { token, user } = useAuth();
-  const webviewRef = useRef<HTMLWebViewElement>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+	const { token, user } = useAuth();
+	const webviewRef = useRef<HTMLWebViewElement>(null);
+	const [loadFailed, setLoadFailed] = useState(false);
 
-  // Answer the guest's session requests with the current session.
-  useEffect(() => {
-    const webview = webviewRef.current;
-    if (!webview || !token || !user) return;
+	// Answer the guest's session requests with the current session.
+	useEffect(() => {
+		const webview = webviewRef.current;
+		if (!webview || !token || !user) return;
 
-    /** Replies to a session request from the floor app; ignores any other message. */
-    function onGuestMessage(event: Event) {
-      if (!isGuestMessage(event) || event.channel !== REQUEST_SESSION_CHANNEL) return;
-      if (webview && hasWebviewControls(webview)) {
-        void webview.send(SESSION_CHANNEL, { token, user });
-      }
-    }
+		/** Replies to a session request from the floor app; ignores any other message. */
+		function onGuestMessage(event: Event) {
+			if (!isGuestMessage(event) || event.channel !== REQUEST_SESSION_CHANNEL) return;
+			if (webview && hasWebviewControls(webview)) {
+				void webview.send(SESSION_CHANNEL, { token, user });
+			}
+		}
 
-    webview.addEventListener('ipc-message', onGuestMessage);
-    return () => webview.removeEventListener('ipc-message', onGuestMessage);
-  }, [token, user]);
+		webview.addEventListener('ipc-message', onGuestMessage);
+		return () => webview.removeEventListener('ipc-message', onGuestMessage);
+	}, [token, user]);
 
-  // Track whether the floor app could be loaded.
-  useEffect(() => {
-    const webview = webviewRef.current;
-    if (!webview) return;
+	// Track whether the floor app could be loaded.
+	useEffect(() => {
+		const webview = webviewRef.current;
+		if (!webview) return;
 
-    function onFailLoad(event: Event) {
-      if (isLoadFailure(event) && event.isMainFrame && event.errorCode !== ERR_ABORTED) {
-        setLoadFailed(true);
-      }
-    }
-    function onStartLoading() {
-      setLoadFailed(false);
-    }
+		function onFailLoad(event: Event) {
+			if (isLoadFailure(event) && event.isMainFrame && event.errorCode !== ERR_ABORTED) {
+				setLoadFailed(true);
+			}
+		}
+		function onStartLoading() {
+			setLoadFailed(false);
+		}
 
-    webview.addEventListener('did-fail-load', onFailLoad);
-    webview.addEventListener('did-start-loading', onStartLoading);
-    return () => {
-      webview.removeEventListener('did-fail-load', onFailLoad);
-      webview.removeEventListener('did-start-loading', onStartLoading);
-    };
-  }, []);
+		webview.addEventListener('did-fail-load', onFailLoad);
+		webview.addEventListener('did-start-loading', onStartLoading);
+		return () => {
+			webview.removeEventListener('did-fail-load', onFailLoad);
+			webview.removeEventListener('did-start-loading', onStartLoading);
+		};
+	}, []);
 
-  // Typing should land in the floor app as soon as its window is shown.
-  useEffect(() => {
-    if (visible) webviewRef.current?.focus();
-  }, [visible]);
+	// Typing should land in the floor app as soon as its window is shown.
+	useEffect(() => {
+		if (visible) webviewRef.current?.focus();
+	}, [visible]);
 
-  /** Reloads the floor app after a failed load. */
-  function retry() {
-    const webview = webviewRef.current;
-    if (webview && hasWebviewControls(webview)) webview.reload();
-  }
+	/** Reloads the floor app after a failed load. */
+	function retry() {
+		const webview = webviewRef.current;
+		if (webview && hasWebviewControls(webview)) webview.reload();
+	}
 
-  return (
-    <div className="relative h-full w-full bg-black">
-      <webview ref={webviewRef} src={url} className="flex h-full w-full" />
+	return (
+		<div className="relative h-full w-full bg-black">
+			<webview ref={webviewRef} src={url} className="flex h-full w-full" />
 
-      {loadFailed && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[var(--surface-1)] p-6 text-center">
-          <p className="text-sm text-[var(--text-secondary)]">
-            The floor app could not be reached at{' '}
-            <span className="font-[family-name:var(--font-data)]">{url}</span>.
-          </p>
-          <button
-            type="button"
-            onClick={retry}
-            className="h-9 rounded-md bg-[var(--red-primary)] px-4 text-sm font-semibold text-white hover:opacity-90"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-    </div>
-  );
+			{loadFailed && (
+				<div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[var(--surface-1)] p-6 text-center">
+					<p className="text-sm text-[var(--text-secondary)]">
+						The floor app could not be reached at{' '}
+						<span className="font-[family-name:var(--font-data)]">{url}</span>.
+					</p>
+					<button
+						type="button"
+						onClick={retry}
+						className="h-9 rounded-md bg-[var(--red-primary)] px-4 text-sm font-semibold text-white hover:opacity-90"
+					>
+						Retry
+					</button>
+				</div>
+			)}
+		</div>
+	);
 }

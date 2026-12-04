@@ -11,20 +11,24 @@ let cache: CodeOption[] | null = null;
 /** Fetches (and caches) the full Size reference list — `{ code, desc }` pairs — from
  *  `GET /api/sizes` (Feature 9). Returns `null` while loading. */
 export function useSizes(): CodeOption[] | null {
-  const { token } = useAuth();
-  const [sizes, setSizes] = useState<CodeOption[] | null>(cache);
+	const { token } = useAuth();
+	const [sizes, setSizes] = useState<CodeOption[] | null>(cache);
 
-  useEffect(() => {
-    if (cache) return;
-    let cancelled = false;
-    apiFetch<CodeOption[]>('/api/sizes', token!)
-      .then((data) => {
-        cache = data;
-        if (!cancelled) setSizes(data);
-      })
-      .catch(() => { if (!cancelled) setSizes([]); });
-    return () => { cancelled = true; };
-  }, [token]);
+	useEffect(() => {
+		if (cache) return;
+		let cancelled = false;
+		apiFetch<CodeOption[]>('/api/sizes', token!)
+			.then((data) => {
+				cache = data;
+				if (!cancelled) setSizes(data);
+			})
+			.catch(() => {
+				if (!cancelled) setSizes([]);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [token]);
 
-  return sizes;
+	return sizes;
 }

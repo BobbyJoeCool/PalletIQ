@@ -17,33 +17,29 @@
  * @returns Parsed JSON response body typed as T
  * @throws Error whose message is the server's `error` field, or "REQUEST_FAILED" for parse errors
  */
-export async function apiFetch<T>(
-  path: string,
-  token: string,
-  opts?: RequestInit,
-): Promise<T> {
-  const res = await fetch(path, {
-    ...opts,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Auth-Token': token,
-      ...(opts?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    const body: unknown = await res.json().catch(() => ({}));
-    const { error, ...data } = (body as { error?: string }) ?? {};
-    const code = error ?? 'REQUEST_FAILED';
-    throw Object.assign(new Error(code), { status: res.status, data });
-  }
-  return res.json() as Promise<T>;
+export async function apiFetch<T>(path: string, token: string, opts?: RequestInit): Promise<T> {
+	const res = await fetch(path, {
+		...opts,
+		headers: {
+			'Content-Type': 'application/json',
+			'X-Auth-Token': token,
+			...(opts?.headers ?? {}),
+		},
+	});
+	if (!res.ok) {
+		const body: unknown = await res.json().catch(() => ({}));
+		const { error, ...data } = (body as { error?: string }) ?? {};
+		const code = error ?? 'REQUEST_FAILED';
+		throw Object.assign(new Error(code), { status: res.status, data });
+	}
+	return res.json() as Promise<T>;
 }
 
 export interface AuthUser {
-  zNumber: string;
-  firstName: string;
-  lastName: string;
-  role: string;
+	zNumber: string;
+	firstName: string;
+	lastName: string;
+	role: string;
 }
 
 /**
@@ -56,14 +52,14 @@ export interface AuthUser {
  * @throws Error with message "NOT_FOUND" if no user matches; "REQUEST_FAILED" for other errors
  */
 export async function identify(zNumber: string): Promise<{ firstName: string; lastName: string }> {
-  const res = await fetch('/api/auth/identify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ zNumber }),
-  });
-  if (res.status === 404) throw new Error('NOT_FOUND');
-  if (!res.ok) throw new Error('REQUEST_FAILED');
-  return res.json() as Promise<{ firstName: string; lastName: string }>;
+	const res = await fetch('/api/auth/identify', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ zNumber }),
+	});
+	if (res.status === 404) throw new Error('NOT_FOUND');
+	if (!res.ok) throw new Error('REQUEST_FAILED');
+	return res.json() as Promise<{ firstName: string; lastName: string }>;
 }
 
 /**
@@ -76,18 +72,18 @@ export async function identify(zNumber: string): Promise<{ firstName: string; la
  * @throws Error with message "INVALID_PIN" on wrong PIN; "NOT_FOUND" if user not found; "REQUEST_FAILED" otherwise
  */
 export async function loginWithPin(
-  zNumber: string,
-  pin: string,
+	zNumber: string,
+	pin: string
 ): Promise<{ token: string; user: AuthUser }> {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ zNumber, pin }),
-  });
-  if (res.status === 401) throw new Error('INVALID_PIN');
-  if (res.status === 404) throw new Error('NOT_FOUND');
-  if (!res.ok) throw new Error('REQUEST_FAILED');
-  return res.json() as Promise<{ token: string; user: AuthUser }>;
+	const res = await fetch('/api/auth/login', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ zNumber, pin }),
+	});
+	if (res.status === 401) throw new Error('INVALID_PIN');
+	if (res.status === 404) throw new Error('NOT_FOUND');
+	if (!res.ok) throw new Error('REQUEST_FAILED');
+	return res.json() as Promise<{ token: string; user: AuthUser }>;
 }
 
 /**
@@ -101,16 +97,16 @@ export async function loginWithPin(
  * @throws Error with message "REQUEST_FAILED" if the health check itself fails
  */
 export async function wakeDatabase(): Promise<void> {
-  const res = await fetch('/api/health');
-  if (!res.ok) throw new Error('REQUEST_FAILED');
+	const res = await fetch('/api/health');
+	if (!res.ok) throw new Error('REQUEST_FAILED');
 }
 
 export interface ReseedResult {
-  putPalletsCreated: number;
-  containersCreated: number;
-  containersByStorageCodeAndFunction: Record<string, number>;
-  locationsStaged: number;
-  aislesStaged: number;
+	putPalletsCreated: number;
+	containersCreated: number;
+	containersByStorageCodeAndFunction: Record<string, number>;
+	locationsStaged: number;
+	aislesStaged: number;
 }
 
 /**
@@ -123,7 +119,7 @@ export interface ReseedResult {
  * @throws Error with message "REQUEST_FAILED" if the request itself fails
  */
 export async function reseedTestData(): Promise<ReseedResult> {
-  const res = await fetch('/api/demo/reseed', { method: 'POST' });
-  if (!res.ok) throw new Error('REQUEST_FAILED');
-  return res.json() as Promise<ReseedResult>;
+	const res = await fetch('/api/demo/reseed', { method: 'POST' });
+	if (!res.ok) throw new Error('REQUEST_FAILED');
+	return res.json() as Promise<ReseedResult>;
 }

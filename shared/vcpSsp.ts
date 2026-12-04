@@ -10,13 +10,13 @@
  * positive and divide VCP evenly).
  */
 export function sspPerCarton(vcp: number, ssp: number): number | null {
-  if (!Number.isInteger(vcp) || !Number.isInteger(ssp) || ssp <= 0 || vcp % ssp !== 0) return null;
-  return vcp / ssp;
+	if (!Number.isInteger(vcp) || !Number.isInteger(ssp) || ssp <= 0 || vcp % ssp !== 0) return null;
+	return vcp / ssp;
 }
 
 /** True when SSP is positive and divides VCP evenly. */
 export function isValidVcpSspRatio(vcp: number, ssp: number): boolean {
-  return sspPerCarton(vcp, ssp) != null;
+	return sspPerCarton(vcp, ssp) != null;
 }
 
 /**
@@ -26,5 +26,5 @@ export function isValidVcpSspRatio(vcp: number, ssp: number): boolean {
  * @param looseSsps - the loose SSP count being checked
  */
 export function exceedsSspCap(perCarton: number, looseSsps: number): boolean {
-  return looseSsps >= perCarton;
+	return looseSsps >= perCarton;
 }

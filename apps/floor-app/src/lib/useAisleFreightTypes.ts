@@ -2,15 +2,22 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from './api';
 
-interface GridCell { storageCode: string; size: string }
-interface GridLevel { cells: GridCell[] }
-interface EmptyByZoneResult { levels: GridLevel[] }
+interface GridCell {
+	storageCode: string;
+	size: string;
+}
+interface GridLevel {
+	cells: GridCell[];
+}
+interface EmptyByZoneResult {
+	levels: GridLevel[];
+}
 
 export interface AisleFreightTypes {
-  /** Distinct Storage Codes physically present in this aisle. */
-  storageCodes: string[];
-  /** Distinct Sizes present in this aisle, optionally narrowed to one Storage Code. */
-  sizesFor: (storageCode?: string) => string[];
+	/** Distinct Storage Codes physically present in this aisle. */
+	storageCodes: string[];
+	/** Distinct Sizes present in this aisle, optionally narrowed to one Storage Code. */
+	sizesFor: (storageCode?: string) => string[];
 }
 
 /**
@@ -35,35 +42,37 @@ export interface AisleFreightTypes {
  * Returns `null` while loading or when no aisle is given.
  */
 export function useAisleFreightTypes(aisle: number | null): AisleFreightTypes | null {
-  const { token } = useAuth();
-  const [cells, setCells] = useState<GridCell[] | null>(null);
+	const { token } = useAuth();
+	const [cells, setCells] = useState<GridCell[] | null>(null);
 
-  useEffect(() => {
-    if (aisle == null) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- standard reset-on-filter-change effect
-      setCells(null);
-      return;
-    }
-    let cancelled = false;
-    apiFetch<EmptyByZoneResult>(`/api/locations/empty-by-zone?aisle=${aisle}`, token!)
-      .then((data) => {
-        if (cancelled) return;
-        setCells(data.levels.flatMap((l) => l.cells));
-      })
-      .catch(() => { if (!cancelled) setCells([]); });
-    return () => { cancelled = true; };
-  }, [aisle, token]);
+	useEffect(() => {
+		if (aisle == null) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect -- standard reset-on-filter-change effect
+			setCells(null);
+			return;
+		}
+		let cancelled = false;
+		apiFetch<EmptyByZoneResult>(`/api/locations/empty-by-zone?aisle=${aisle}`, token!)
+			.then((data) => {
+				if (cancelled) return;
+				setCells(data.levels.flatMap((l) => l.cells));
+			})
+			.catch(() => {
+				if (!cancelled) setCells([]);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [aisle, token]);
 
-  if (cells == null) return null;
+	if (cells == null) return null;
 
-  return {
-    storageCodes: [...new Set(cells.map((c) => c.storageCode))],
-    sizesFor: (storageCode) => [
-      ...new Set(
-        cells
-          .filter((c) => !storageCode || c.storageCode === storageCode)
-          .map((c) => c.size),
-      ),
-    ],
-  };
+	return {
+		storageCodes: [...new Set(cells.map((c) => c.storageCode))],
+		sizesFor: (storageCode) => [
+			...new Set(
+				cells.filter((c) => !storageCode || c.storageCode === storageCode).map((c) => c.size)
+			),
+		],
+	};
 }

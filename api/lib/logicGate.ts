@@ -51,17 +51,19 @@ const RESERVE_PUT_EXPIRY_MINUTES = 5;
 const CONSOLIDATION_EXPIRY_MINUTES = 15;
 
 function locationKey({ aisle, bin, level }: LocationCoords) {
-  return { LocationID: { aisle, bin, level } };
+	return { LocationID: { aisle, bin, level } };
 }
 
 /** Formats coords as the 8-digit location ID string handlers report back. */
 function locationString({ aisle, bin, level }: LocationCoords): string {
-  return String(aisle).padStart(3, '0') + String(bin).padStart(3, '0') + String(level).padStart(2, '0');
+	return (
+		String(aisle).padStart(3, '0') + String(bin).padStart(3, '0') + String(level).padStart(2, '0')
+	);
 }
 
 /** Error thrown when a reservation was already claimed (confirmed, unassigned or expired). */
 function reservationGone(): Error {
-  return Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	return Object.assign(new Error('NOT_FOUND'), { status: 404 });
 }
 
 /**
@@ -72,10 +74,10 @@ function reservationGone(): Error {
  * @returns the claimed reservation, or null if it was already gone
  */
 async function claimReservationTx(tx: Tx, reservationId: number) {
-  const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
-  if (!reservation) return null;
-  const claimed = await tx.reservation.deleteMany({ where: { id: reservationId } });
-  return claimed.count === 0 ? null : reservation;
+	const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
+	if (!reservation) return null;
+	const claimed = await tx.reservation.deleteMany({ where: { id: reservationId } });
+	return claimed.count === 0 ? null : reservation;
 }
 
 /** The claimed reservation row, as the confirm/release operations return it. */
@@ -94,32 +96,48 @@ export type VerifyReservation = (reservation: ClaimedReservation, tx: Tx) => voi
  * @returns the status the location resolved to
  */
 async function clearLocationTx(
-  tx: Tx,
-  params: LocationCoords & { excludePalletId?: number; overrideRevert?: 'EMPTY' },
+	tx: Tx,
+	params: LocationCoords & { excludePalletId?: number; overrideRevert?: 'EMPTY' }
 ): Promise<'EMPTY' | 'STORED' | 'STAGED'> {
-  const { aisle, bin, level, excludePalletId, overrideRevert } = params;
-  await tx.reservation.deleteMany({ where: { locationAisle: aisle, locationBin: bin, locationLevel: level } });
+	const { aisle, bin, level, excludePalletId, overrideRevert } = params;
+	await tx.reservation.deleteMany({
+		where: { locationAisle: aisle, locationBin: bin, locationLevel: level },
+	});
 
-  const stillOccupied = await tx.pallet.count({
-    where: {
-      locationAisle: aisle, locationBin: bin, locationLevel: level,
-      ...(excludePalletId != null && { pid: { not: excludePalletId } }),
-    },
-  });
-  if (stillOccupied > 0) {
-    await tx.location.update({ where: locationKey(params), data: { status: 'STORED', statusExpiry: null, revertStatus: null } });
-    return 'STORED';
-  }
+	const stillOccupied = await tx.pallet.count({
+		where: {
+			locationAisle: aisle,
+			locationBin: bin,
+			locationLevel: level,
+			...(excludePalletId != null && { pid: { not: excludePalletId } }),
+		},
+	});
+	if (stillOccupied > 0) {
+		await tx.location.update({
+			where: locationKey(params),
+			data: { status: 'STORED', statusExpiry: null, revertStatus: null },
+		});
+		return 'STORED';
+	}
 
-  const current = await tx.location.findUniqueOrThrow({ where: locationKey(params), select: { revertStatus: true } });
-  const resolved = (overrideRevert ?? current.revertStatus ?? 'EMPTY') as 'EMPTY' | 'STAGED';
-  await tx.location.update({ where: locationKey(params), data: { status: resolved, statusExpiry: null, revertStatus: null } });
-  return resolved;
+	const current = await tx.location.findUniqueOrThrow({
+		where: locationKey(params),
+		select: { revertStatus: true },
+	});
+	const resolved = (overrideRevert ?? current.revertStatus ?? 'EMPTY') as 'EMPTY' | 'STAGED';
+	await tx.location.update({
+		where: locationKey(params),
+		data: { status: resolved, statusExpiry: null, revertStatus: null },
+	});
+	return resolved;
 }
 
 /** Marks a location STORED and clears the reservation mirror columns. */
 async function storeLocationTx(tx: Tx, coords: LocationCoords): Promise<void> {
-  await tx.location.update({ where: locationKey(coords), data: { status: 'STORED', statusExpiry: null, revertStatus: null } });
+	await tx.location.update({
+		where: locationKey(coords),
+		data: { status: 'STORED', statusExpiry: null, revertStatus: null },
+	});
 }
 
 // ── Reservations (SDP) ─────────────────────────────────────────────────────────
@@ -131,67 +149,108 @@ async function storeLocationTx(tx: Tx, coords: LocationCoords): Promise<void> {
  * sets `statusExpiry` (5 min, 15 when consolidating) / `revertStatus` (STAGED or EMPTY).
  * @throws 409 LOCATION_UNAVAILABLE if denied
  */
-export async function reservePut(params: LocationCoords & {
-  palletId: number; workerZ: string;
-  targetAisle: number; targetSize: string | null; targetStorage: string | null; targetZone: number | null;
-  consolidating: boolean; wasScanned: boolean | null; wasStaged: boolean;
-}): Promise<{ reservationId: number }> {
-  const { aisle, bin, level } = params;
-  return prisma.$transaction(async (tx) => {
-    const loc = await tx.location.findUniqueOrThrow({ where: locationKey(params), select: { holdCategory: true, contraction: true, storageCode: true } });
-    if (!acceptsInbound(loc)) throw Object.assign(new Error('LOCATION_UNAVAILABLE'), { status: 409 });
+export async function reservePut(
+	params: LocationCoords & {
+		palletId: number;
+		workerZ: string;
+		targetAisle: number;
+		targetSize: string | null;
+		targetStorage: string | null;
+		targetZone: number | null;
+		consolidating: boolean;
+		wasScanned: boolean | null;
+		wasStaged: boolean;
+	}
+): Promise<{ reservationId: number }> {
+	const { aisle, bin, level } = params;
+	return prisma.$transaction(async (tx) => {
+		const loc = await tx.location.findUniqueOrThrow({
+			where: locationKey(params),
+			select: { holdCategory: true, contraction: true, storageCode: true },
+		});
+		if (!acceptsInbound(loc))
+			throw Object.assign(new Error('LOCATION_UNAVAILABLE'), { status: 409 });
 
-    await tx.location.update({
-      where: locationKey(params),
-      data: {
-        status: 'RESERVED',
-        statusExpiry: new Date(Date.now() + (params.consolidating ? CONSOLIDATION_EXPIRY_MINUTES : RESERVE_PUT_EXPIRY_MINUTES) * 60_000),
-        revertStatus: params.wasStaged ? 'STAGED' : 'EMPTY',
-      },
-    });
-    const reservation = await tx.reservation.create({
-      data: {
-        locationAisle: aisle, locationBin: bin, locationLevel: level,
-        palletId: params.palletId, workerZ: params.workerZ,
-        targetAisle: params.targetAisle,
-        targetSize: params.targetSize, targetStorage: params.targetStorage, targetZone: params.targetZone,
-        consolidating: params.consolidating, pidWasScanned: params.wasScanned, wasStaged: params.wasStaged,
-      },
-    });
-    return { reservationId: reservation.id };
-  });
+		await tx.location.update({
+			where: locationKey(params),
+			data: {
+				status: 'RESERVED',
+				statusExpiry: new Date(
+					Date.now() +
+						(params.consolidating ? CONSOLIDATION_EXPIRY_MINUTES : RESERVE_PUT_EXPIRY_MINUTES) *
+							60_000
+				),
+				revertStatus: params.wasStaged ? 'STAGED' : 'EMPTY',
+			},
+		});
+		const reservation = await tx.reservation.create({
+			data: {
+				locationAisle: aisle,
+				locationBin: bin,
+				locationLevel: level,
+				palletId: params.palletId,
+				workerZ: params.workerZ,
+				targetAisle: params.targetAisle,
+				targetSize: params.targetSize,
+				targetStorage: params.targetStorage,
+				targetZone: params.targetZone,
+				consolidating: params.consolidating,
+				pidWasScanned: params.wasScanned,
+				wasStaged: params.wasStaged,
+			},
+		});
+		return { reservationId: reservation.id };
+	});
 }
 
 /** Result of moving a pallet: whether it had a prior location, and that location's ID. */
-export interface MoveResult { wasMove: boolean; clearedLocation: string | null }
+export interface MoveResult {
+	wasMove: boolean;
+	clearedLocation: string | null;
+}
 
 /**
  * Moves a pallet onto a location in the caller's transaction: frees its prior location
  * (CLEAR_LOCATION, dual-occupancy aware) and stores it at the new one (PUT_COMPLETE —
  * location STORED, pallet inherits the location's storage code/size/zone).
  */
-export async function movePalletTx(tx: Tx, params: LocationCoords & { palletId: number; workerZ: string }): Promise<MoveResult> {
-  const { palletId, workerZ } = params;
-  const pallet = await tx.pallet.findUniqueOrThrow({
-    where: { pid: palletId },
-    select: { locationAisle: true, locationBin: true, locationLevel: true },
-  });
-  const prior = pallet.locationAisle != null
-    ? { aisle: pallet.locationAisle, bin: pallet.locationBin!, level: pallet.locationLevel! }
-    : null;
-  if (prior) await clearLocationTx(tx, { ...prior, excludePalletId: palletId });
+export async function movePalletTx(
+	tx: Tx,
+	params: LocationCoords & { palletId: number; workerZ: string }
+): Promise<MoveResult> {
+	const { palletId, workerZ } = params;
+	const pallet = await tx.pallet.findUniqueOrThrow({
+		where: { pid: palletId },
+		select: { locationAisle: true, locationBin: true, locationLevel: true },
+	});
+	const prior =
+		pallet.locationAisle != null
+			? { aisle: pallet.locationAisle, bin: pallet.locationBin!, level: pallet.locationLevel! }
+			: null;
+	if (prior) await clearLocationTx(tx, { ...prior, excludePalletId: palletId });
 
-  const dest = await tx.location.findUniqueOrThrow({ where: locationKey(params), select: { storageCode: true, size: true, zone: true } });
-  await storeLocationTx(tx, params);
-  await tx.pallet.update({
-    where: { pid: palletId },
-    data: {
-      locationAisle: params.aisle, locationBin: params.bin, locationLevel: params.level,
-      storageCode: dest.storageCode, size: dest.size, zone: dest.zone,
-      status: 'STORED', putByZ: workerZ, putAt: new Date(),
-    },
-  });
-  return prior ? { wasMove: true, clearedLocation: locationString(prior) } : { wasMove: false, clearedLocation: null };
+	const dest = await tx.location.findUniqueOrThrow({
+		where: locationKey(params),
+		select: { storageCode: true, size: true, zone: true },
+	});
+	await storeLocationTx(tx, params);
+	await tx.pallet.update({
+		where: { pid: palletId },
+		data: {
+			locationAisle: params.aisle,
+			locationBin: params.bin,
+			locationLevel: params.level,
+			storageCode: dest.storageCode,
+			size: dest.size,
+			zone: dest.zone,
+			status: 'STORED',
+			putByZ: workerZ,
+			putAt: new Date(),
+		},
+	});
+	return prior
+		? { wasMove: true, clearedLocation: locationString(prior) }
+		: { wasMove: false, clearedLocation: null };
 }
 
 /**
@@ -202,27 +261,33 @@ export async function movePalletTx(tx: Tx, params: LocationCoords & { palletId: 
  * @throws 404 NOT_FOUND if the reservation was already claimed
  */
 export async function confirmReservationTx(
-  tx: Tx,
-  reservationId: number,
-  workerZ: string,
-  verify?: VerifyReservation,
+	tx: Tx,
+	reservationId: number,
+	workerZ: string,
+	verify?: VerifyReservation
 ): Promise<{ reservation: ClaimedReservation } & MoveResult> {
-  const existing = await tx.reservation.findUnique({ where: { id: reservationId } });
-  if (!existing) throw reservationGone();
-  await verify?.(existing, tx);
-  const reservation = await claimReservationTx(tx, reservationId);
-  if (!reservation) throw reservationGone();
-  const move = await movePalletTx(tx, {
-    palletId: reservation.palletId,
-    aisle: reservation.locationAisle, bin: reservation.locationBin, level: reservation.locationLevel,
-    workerZ,
-  });
-  return { reservation, ...move };
+	const existing = await tx.reservation.findUnique({ where: { id: reservationId } });
+	if (!existing) throw reservationGone();
+	await verify?.(existing, tx);
+	const reservation = await claimReservationTx(tx, reservationId);
+	if (!reservation) throw reservationGone();
+	const move = await movePalletTx(tx, {
+		palletId: reservation.palletId,
+		aisle: reservation.locationAisle,
+		bin: reservation.locationBin,
+		level: reservation.locationLevel,
+		workerZ,
+	});
+	return { reservation, ...move };
 }
 
 /** SDP confirm in its own transaction (see `confirmReservationTx`). */
-export async function confirmReservation(reservationId: number, workerZ: string, verify?: VerifyReservation) {
-  return prisma.$transaction((tx) => confirmReservationTx(tx, reservationId, workerZ, verify));
+export async function confirmReservation(
+	reservationId: number,
+	workerZ: string,
+	verify?: VerifyReservation
+) {
+	return prisma.$transaction((tx) => confirmReservationTx(tx, reservationId, workerZ, verify));
 }
 
 /**
@@ -234,34 +299,43 @@ export async function confirmReservation(reservationId: number, workerZ: string,
  * @throws 404 NOT_FOUND if the reservation was already claimed
  */
 export async function confirmReservationIntoTx(
-  tx: Tx,
-  reservationId: number,
-  resolveTarget: (reservation: ClaimedReservation, tx: Tx) => Promise<number>,
-): Promise<{ reservation: ClaimedReservation; targetPalletId: number; moved: { cartons: number; pallets: number; ssps: number } }> {
-  const existing = await tx.reservation.findUnique({ where: { id: reservationId } });
-  if (!existing) throw reservationGone();
-  const targetPalletId = await resolveTarget(existing, tx);
-  const claimed = await claimAndClearTx(tx, reservationId);
-  if (!claimed) throw reservationGone();
-  const moved = await consolidateIntoTx(tx, { sourcePalletId: claimed.reservation.palletId, targetPalletId });
-  return { reservation: claimed.reservation, targetPalletId, moved };
+	tx: Tx,
+	reservationId: number,
+	resolveTarget: (reservation: ClaimedReservation, tx: Tx) => Promise<number>
+): Promise<{
+	reservation: ClaimedReservation;
+	targetPalletId: number;
+	moved: { cartons: number; pallets: number; ssps: number };
+}> {
+	const existing = await tx.reservation.findUnique({ where: { id: reservationId } });
+	if (!existing) throw reservationGone();
+	const targetPalletId = await resolveTarget(existing, tx);
+	const claimed = await claimAndClearTx(tx, reservationId);
+	if (!claimed) throw reservationGone();
+	const moved = await consolidateIntoTx(tx, {
+		sourcePalletId: claimed.reservation.palletId,
+		targetPalletId,
+	});
+	return { reservation: claimed.reservation, targetPalletId, moved };
 }
 
 export async function confirmReservationInto(
-  reservationId: number,
-  resolveTarget: (reservation: ClaimedReservation, tx: Tx) => Promise<number>,
+	reservationId: number,
+	resolveTarget: (reservation: ClaimedReservation, tx: Tx) => Promise<number>
 ) {
-  return prisma.$transaction((tx) => confirmReservationIntoTx(tx, reservationId, resolveTarget));
+	return prisma.$transaction((tx) => confirmReservationIntoTx(tx, reservationId, resolveTarget));
 }
 
 /** Claims a reservation and clears its location; null when it was already claimed. */
 async function claimAndClearTx(tx: Tx, reservationId: number) {
-  const reservation = await claimReservationTx(tx, reservationId);
-  if (!reservation) return null;
-  const releasedStatus = await clearLocationTx(tx, {
-    aisle: reservation.locationAisle, bin: reservation.locationBin, level: reservation.locationLevel,
-  });
-  return { reservation, releasedStatus };
+	const reservation = await claimReservationTx(tx, reservationId);
+	if (!reservation) return null;
+	const releasedStatus = await clearLocationTx(tx, {
+		aisle: reservation.locationAisle,
+		bin: reservation.locationBin,
+		level: reservation.locationLevel,
+	});
+	return { reservation, releasedStatus };
 }
 
 /**
@@ -269,13 +343,13 @@ async function claimAndClearTx(tx: Tx, reservationId: number) {
  * @throws 404 NOT_FOUND if the reservation was already claimed
  */
 export async function releaseReservationTx(tx: Tx, reservationId: number) {
-  const result = await claimAndClearTx(tx, reservationId);
-  if (!result) throw reservationGone();
-  return result;
+	const result = await claimAndClearTx(tx, reservationId);
+	if (!result) throw reservationGone();
+	return result;
 }
 
 export async function releaseReservation(reservationId: number) {
-  return prisma.$transaction((tx) => releaseReservationTx(tx, reservationId));
+	return prisma.$transaction((tx) => releaseReservationTx(tx, reservationId));
 }
 
 /**
@@ -283,18 +357,20 @@ export async function releaseReservation(reservationId: number) {
  * is expected and returns null instead of throwing.
  */
 export async function expireReservationTx(tx: Tx, reservationId: number) {
-  return claimAndClearTx(tx, reservationId);
+	return claimAndClearTx(tx, reservationId);
 }
 
 export async function expireReservation(reservationId: number) {
-  return prisma.$transaction((tx) => expireReservationTx(tx, reservationId));
+	return prisma.$transaction((tx) => expireReservationTx(tx, reservationId));
 }
 
 // ── Pallet moves (MNP / PAR) ───────────────────────────────────────────────────
 
 /** MNP put / move in its own transaction (see `movePalletTx`). */
-export async function movePallet(params: LocationCoords & { palletId: number; workerZ: string }): Promise<MoveResult> {
-  return prisma.$transaction((tx) => movePalletTx(tx, params));
+export async function movePallet(
+	params: LocationCoords & { palletId: number; workerZ: string }
+): Promise<MoveResult> {
+	return prisma.$transaction((tx) => movePalletTx(tx, params));
 }
 
 /**
@@ -304,39 +380,51 @@ export async function movePallet(params: LocationCoords & { palletId: number; wo
  * @returns the quantities moved
  */
 export async function consolidateIntoTx(
-  tx: Tx,
-  params: { sourcePalletId: number; targetPalletId: number },
+	tx: Tx,
+	params: { sourcePalletId: number; targetPalletId: number }
 ): Promise<{ cartons: number; pallets: number; ssps: number }> {
-  const source = await tx.pallet.findUniqueOrThrow({ where: { pid: params.sourcePalletId } });
-  const target = await tx.pallet.findUniqueOrThrow({ where: { pid: params.targetPalletId } });
-  await tx.pallet.update({
-    where: { pid: target.pid },
-    data: {
-      currentCartons: target.currentCartons + source.currentCartons,
-      currentPallets: target.currentPallets + source.currentPallets,
-      currentSSPs:    target.currentSSPs + source.currentSSPs,
-    },
-  });
-  await tx.pallet.update({
-    where: { pid: source.pid },
-    data: {
-      currentPallets: 0, currentCartons: 0, currentSSPs: 0,
-      status: 'CONSOLIDATED',
-      locationAisle: null, locationBin: null, locationLevel: null,
-      storageCode: null, size: null, zone: null,
-    },
-  });
-  if (source.locationAisle != null) {
-    await clearLocationTx(tx, {
-      aisle: source.locationAisle, bin: source.locationBin!, level: source.locationLevel!,
-      excludePalletId: source.pid,
-    });
-  }
-  return { cartons: source.currentCartons, pallets: source.currentPallets, ssps: source.currentSSPs };
+	const source = await tx.pallet.findUniqueOrThrow({ where: { pid: params.sourcePalletId } });
+	const target = await tx.pallet.findUniqueOrThrow({ where: { pid: params.targetPalletId } });
+	await tx.pallet.update({
+		where: { pid: target.pid },
+		data: {
+			currentCartons: target.currentCartons + source.currentCartons,
+			currentPallets: target.currentPallets + source.currentPallets,
+			currentSSPs: target.currentSSPs + source.currentSSPs,
+		},
+	});
+	await tx.pallet.update({
+		where: { pid: source.pid },
+		data: {
+			currentPallets: 0,
+			currentCartons: 0,
+			currentSSPs: 0,
+			status: 'CONSOLIDATED',
+			locationAisle: null,
+			locationBin: null,
+			locationLevel: null,
+			storageCode: null,
+			size: null,
+			zone: null,
+		},
+	});
+	if (source.locationAisle != null) {
+		await clearLocationTx(tx, {
+			aisle: source.locationAisle,
+			bin: source.locationBin!,
+			level: source.locationLevel!,
+			excludePalletId: source.pid,
+		});
+	}
+	return {
+		cartons: source.currentCartons,
+		pallets: source.currentPallets,
+		ssps: source.currentSSPs,
+	};
 }
 
 export async function consolidateInto(params: { sourcePalletId: number; targetPalletId: number }) {
-  return prisma.$transaction((tx) => consolidateIntoTx(tx, params));
+	return prisma.$transaction((tx) => consolidateIntoTx(tx, params));
 }
 
 /**
@@ -346,13 +434,13 @@ export async function consolidateInto(params: { sourcePalletId: number; targetPa
  * the location row untouched.
  */
 export async function storeReinstatedPallets(
-  creates: Prisma.PalletUncheckedCreateInput[],
-  location: (LocationCoords & { wasEmpty: boolean }) | null,
+	creates: Prisma.PalletUncheckedCreateInput[],
+	location: (LocationCoords & { wasEmpty: boolean }) | null
 ): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    for (const data of creates) await tx.pallet.create({ data });
-    if (location?.wasEmpty) await storeLocationTx(tx, location);
-  });
+	await prisma.$transaction(async (tx) => {
+		for (const data of creates) await tx.pallet.create({ data });
+		if (location?.wasEmpty) await storeLocationTx(tx, location);
+	});
 }
 
 // ── Staging (STG) ──────────────────────────────────────────────────────────────
@@ -364,11 +452,11 @@ export async function storeReinstatedPallets(
  * @returns true if staged, false if denied (callers skip the candidate)
  */
 export async function stageLocation(aisle: number, bin: number, level: number): Promise<boolean> {
-  const result = await prisma.location.updateMany({
-    where: { aisle, bin, level, status: 'EMPTY', ...whereAcceptsPut() },
-    data: { status: 'STAGED' },
-  });
-  return result.count > 0;
+	const result = await prisma.location.updateMany({
+		where: { aisle, bin, level, status: 'EMPTY', ...whereAcceptsPut() },
+		data: { status: 'STAGED' },
+	});
+	return result.count > 0;
 }
 
 // ── Holds (WLH / HoldPanel) ────────────────────────────────────────────────────
@@ -379,14 +467,20 @@ export async function stageLocation(aisle: number, bin: number, level: number): 
  * the reservation to revert to EMPTY"), in one transaction. Role checks are the caller's.
  * @returns whether a reservation was cleared
  */
-export async function placeHold(coords: LocationCoords, holdType: HoldCategory): Promise<{ reservationCleared: boolean }> {
-  return prisma.$transaction(async (tx) => {
-    const loc = await tx.location.findUniqueOrThrow({ where: locationKey(coords), select: { status: true } });
-    await tx.location.update({ where: locationKey(coords), data: { holdCategory: holdType } });
-    if (loc.status !== 'RESERVED') return { reservationCleared: false };
-    await clearLocationTx(tx, { ...coords, overrideRevert: 'EMPTY' });
-    return { reservationCleared: true };
-  });
+export async function placeHold(
+	coords: LocationCoords,
+	holdType: HoldCategory
+): Promise<{ reservationCleared: boolean }> {
+	return prisma.$transaction(async (tx) => {
+		const loc = await tx.location.findUniqueOrThrow({
+			where: locationKey(coords),
+			select: { status: true },
+		});
+		await tx.location.update({ where: locationKey(coords), data: { holdCategory: holdType } });
+		if (loc.status !== 'RESERVED') return { reservationCleared: false };
+		await clearLocationTx(tx, { ...coords, overrideRevert: 'EMPTY' });
+		return { reservationCleared: true };
+	});
 }
 
 /**
@@ -396,23 +490,23 @@ export async function placeHold(coords: LocationCoords, holdType: HoldCategory):
  * @returns how many reservations were cleared
  */
 export async function applyRangeHoldBucket(
-  where: Prisma.LocationWhereInput,
-  next: HoldCategory,
+	where: Prisma.LocationWhereInput,
+	next: HoldCategory
 ): Promise<{ reservationsCleared: number }> {
-  return prisma.$transaction(async (tx) => {
-    const reserved = await tx.location.findMany({
-      where: { ...where, status: 'RESERVED' },
-      select: { aisle: true, bin: true, level: true },
-    });
-    await tx.location.updateMany({ where, data: { holdCategory: next } });
-    for (const loc of reserved) await clearLocationTx(tx, { ...loc, overrideRevert: 'EMPTY' });
-    return { reservationsCleared: reserved.length };
-  });
+	return prisma.$transaction(async (tx) => {
+		const reserved = await tx.location.findMany({
+			where: { ...where, status: 'RESERVED' },
+			select: { aisle: true, bin: true, level: true },
+		});
+		await tx.location.updateMany({ where, data: { holdCategory: next } });
+		for (const loc of reserved) await clearLocationTx(tx, { ...loc, overrideRevert: 'EMPTY' });
+		return { reservationsCleared: reserved.length };
+	});
 }
 
 /** Removes the hold from one location. Role checks are the caller's. */
 export async function removeHold(coords: LocationCoords): Promise<void> {
-  await prisma.location.update({ where: locationKey(coords), data: { holdCategory: null } });
+	await prisma.location.update({ where: locationKey(coords), data: { holdCategory: null } });
 }
 
 /**
@@ -420,8 +514,11 @@ export async function removeHold(coords: LocationCoords): Promise<void> {
  * the bucket's existing `holdCategory`) to `next` — null for a full release, or the
  * remaining direction for a Both → In/Out downgrade.
  */
-export async function applyRangeReleaseBucket(where: Prisma.LocationWhereInput, next: HoldCategory | null): Promise<void> {
-  await prisma.location.updateMany({ where, data: { holdCategory: next } });
+export async function applyRangeReleaseBucket(
+	where: Prisma.LocationWhereInput,
+	next: HoldCategory | null
+): Promise<void> {
+	await prisma.location.updateMany({ where, data: { holdCategory: next } });
 }
 
 /**
@@ -429,10 +526,19 @@ export async function applyRangeReleaseBucket(where: Prisma.LocationWhereInput, 
  * an aisle to EMPTY (an atomic conditional updateMany — only rows still STAGED change).
  * @returns how many locations were unstaged
  */
-export async function unstageAisleType(params: { aisle: number; storageCode: string; size: string }): Promise<number> {
-  const { count } = await prisma.location.updateMany({
-    where: { aisle: params.aisle, status: 'STAGED', storageCode: params.storageCode, size: params.size },
-    data: { status: 'EMPTY' },
-  });
-  return count;
+export async function unstageAisleType(params: {
+	aisle: number;
+	storageCode: string;
+	size: string;
+}): Promise<number> {
+	const { count } = await prisma.location.updateMany({
+		where: {
+			aisle: params.aisle,
+			status: 'STAGED',
+			storageCode: params.storageCode,
+			size: params.size,
+		},
+		data: { status: 'EMPTY' },
+	});
+	return count;
 }

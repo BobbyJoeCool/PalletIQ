@@ -10,18 +10,24 @@ import { STORAGE_CODE_COLOR_FALLBACK, STORAGE_CODE_COLORS } from '../../lib/stor
  * directed location but leaves it off the DPCI's own badge).
  */
 export function StorageCodeBadge({
-  storageCode, size, badgeSize = 'default',
-}: { storageCode: string; size?: string; badgeSize?: 'compact' | 'default' }) {
-  const color = STORAGE_CODE_COLORS[storageCode] ?? STORAGE_CODE_COLOR_FALLBACK;
-  const padding = badgeSize === 'compact' ? 'px-2 py-0.5' : 'px-3 py-1.5';
-  const textSize = badgeSize === 'compact' ? 'text-[11px]' : 'text-[14px]';
+	storageCode,
+	size,
+	badgeSize = 'default',
+}: {
+	storageCode: string;
+	size?: string;
+	badgeSize?: 'compact' | 'default';
+}) {
+	const color = STORAGE_CODE_COLORS[storageCode] ?? STORAGE_CODE_COLOR_FALLBACK;
+	const padding = badgeSize === 'compact' ? 'px-2 py-0.5' : 'px-3 py-1.5';
+	const textSize = badgeSize === 'compact' ? 'text-[11px]' : 'text-[14px]';
 
-  return (
-    <span
-      className={`inline-flex items-center rounded-full border font-data font-semibold whitespace-nowrap ${padding} ${textSize}`}
-      style={{ borderColor: color, backgroundColor: `${color}22`, color }}
-    >
-      {size ? `${storageCode}-${size}` : storageCode}
-    </span>
-  );
+	return (
+		<span
+			className={`inline-flex items-center rounded-full border font-data font-semibold whitespace-nowrap ${padding} ${textSize}`}
+			style={{ borderColor: color, backgroundColor: `${color}22`, color }}
+		>
+			{size ? `${storageCode}-${size}` : storageCode}
+		</span>
+	);
 }

@@ -31,25 +31,27 @@ const TEST_DB_NAME = 'palletiq_test';
  * @returns {void}
  */
 export function assertTestDatabaseUrl(url) {
-  let parsed;
-  try {
-    parsed = new URL(url ?? '');
-  } catch {
-    throw new Error('Refusing to run: DATABASE_URL is missing or not a valid URL. Test commands only run against the Docker test database (api/.env.test).');
-  }
-  const ok =
-    parsed.protocol === 'mysql:' &&
-    TEST_DB_HOSTS.includes(parsed.hostname) &&
-    parsed.port === TEST_DB_PORT &&
-    parsed.pathname === `/${TEST_DB_NAME}`;
-  if (!ok) {
-    // Name the target without the credentials, so the error is safe to paste anywhere.
-    const target = `${parsed.hostname}:${parsed.port || '(default port)'}${parsed.pathname}`;
-    throw new Error(
-      `Refusing to run: DATABASE_URL points at ${target}, not the Docker test database ` +
-        `(127.0.0.1:${TEST_DB_PORT}/${TEST_DB_NAME}). Test commands only run against api/.env.test's database.`,
-    );
-  }
+	let parsed;
+	try {
+		parsed = new URL(url ?? '');
+	} catch {
+		throw new Error(
+			'Refusing to run: DATABASE_URL is missing or not a valid URL. Test commands only run against the Docker test database (api/.env.test).'
+		);
+	}
+	const ok =
+		parsed.protocol === 'mysql:' &&
+		TEST_DB_HOSTS.includes(parsed.hostname) &&
+		parsed.port === TEST_DB_PORT &&
+		parsed.pathname === `/${TEST_DB_NAME}`;
+	if (!ok) {
+		// Name the target without the credentials, so the error is safe to paste anywhere.
+		const target = `${parsed.hostname}:${parsed.port || '(default port)'}${parsed.pathname}`;
+		throw new Error(
+			`Refusing to run: DATABASE_URL points at ${target}, not the Docker test database ` +
+				`(127.0.0.1:${TEST_DB_PORT}/${TEST_DB_NAME}). Test commands only run against api/.env.test's database.`
+		);
+	}
 }
 
 /**
@@ -61,9 +63,9 @@ export function assertTestDatabaseUrl(url) {
  * @returns {NodeJS.ProcessEnv}
  */
 export function buildTestEnv(envFileText, baseEnv) {
-  const env = { ...baseEnv, ...parseEnv(envFileText) };
-  assertTestDatabaseUrl(env.DATABASE_URL);
-  return env;
+	const env = { ...baseEnv, ...parseEnv(envFileText) };
+	assertTestDatabaseUrl(env.DATABASE_URL);
+	return env;
 }
 
 /**
@@ -73,5 +75,5 @@ export function buildTestEnv(envFileText, baseEnv) {
  * @returns {NodeJS.ProcessEnv}
  */
 export function readTestEnv() {
-  return buildTestEnv(readFileSync(TEST_ENV_FILE, 'utf8'), process.env);
+	return buildTestEnv(readFileSync(TEST_ENV_FILE, 'utf8'), process.env);
 }

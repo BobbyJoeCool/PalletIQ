@@ -26,75 +26,105 @@ type RangeAction = 'PLACE' | 'RELEASE';
  *  LocationEntryFields' boxes. Range mode doesn't reuse LocationEntryFields itself — that
  *  component's fixed Aisle/Bin/Level shape and 8-digit full-barcode-scan override don't
  *  fit a Start/End Bin pair — but matches its visual language for consistency. */
-function RangeNumBox({ label, field, onFocus, invalid = false }: {
-  label: string;
-  field: ReturnType<typeof useNumpadField>;
-  onFocus: () => void;
-  /** Applies the app-wide red-wash treatment — currently only Aisle passes this
-   *  (issue #161's existence check); Start/End Bin have no independent existence concept
-   *  of their own outside the resolved range itself. */
-  invalid?: boolean;
+function RangeNumBox({
+	label,
+	field,
+	onFocus,
+	invalid = false,
+}: {
+	label: string;
+	field: ReturnType<typeof useNumpadField>;
+	onFocus: () => void;
+	/** Applies the app-wide red-wash treatment — currently only Aisle passes this
+	 *  (issue #161's existence check); Start/End Bin have no independent existence concept
+	 *  of their own outside the resolved range itself. */
+	invalid?: boolean;
 }) {
-  return (
-    <NumpadFieldBox
-      label={label}
-      value={field.value}
-      onFocus={onFocus}
-      active={field.isActive}
-      invalid={invalid}
-      width="w-[120px]"
-      labelClass="text-[13px]"
-      boxClass="h-[56px] px-4 rounded-[10px]"
-      valueClass="text-[22px] font-medium"
-      caretClass="w-[2px] h-[20px]"
-    />
-  );
+	return (
+		<NumpadFieldBox
+			label={label}
+			value={field.value}
+			onFocus={onFocus}
+			active={field.isActive}
+			invalid={invalid}
+			width="w-[120px]"
+			labelClass="text-[13px]"
+			boxClass="h-[56px] px-4 rounded-[10px]"
+			valueClass="text-[22px] font-medium"
+			caretClass="w-[2px] h-[20px]"
+		/>
+	);
 }
 
 /** A row of mutually-exclusive text buttons (Bin Side: All/Odd/Even; Action: Place/Release). */
-function SegmentedControl<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <div className="flex gap-2">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => onChange(opt.value)}
-          className={`h-[44px] px-5 rounded-[10px] font-ui text-[15px] font-medium border-2 transition-colors ${
-            value === opt.value ? 'border-[#CC0000] bg-[#CC0000]/10 text-white' : 'border-[#3A3A3A] text-[#9A9A9A] hover:border-[#555]'
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  );
+function SegmentedControl<T extends string>({
+	options,
+	value,
+	onChange,
+}: {
+	options: { value: T; label: string }[];
+	value: T;
+	onChange: (v: T) => void;
+}) {
+	return (
+		<div className="flex gap-2">
+			{options.map((opt) => (
+				<button
+					key={opt.value}
+					type="button"
+					onClick={() => onChange(opt.value)}
+					className={`h-[44px] px-5 rounded-[10px] font-ui text-[15px] font-medium border-2 transition-colors ${
+						value === opt.value
+							? 'border-[#CC0000] bg-[#CC0000]/10 text-white'
+							: 'border-[#3A3A3A] text-[#9A9A9A] hover:border-[#555]'
+					}`}
+				>
+					{opt.label}
+				</button>
+			))}
+		</div>
+	);
 }
 
 const BIN_SIDE_OPTIONS: { value: BinSide; label: string }[] = [
-  { value: 'ALL', label: 'All' },
-  { value: 'ODD', label: 'Odd only' },
-  { value: 'EVEN', label: 'Even only' },
+	{ value: 'ALL', label: 'All' },
+	{ value: 'ODD', label: 'Odd only' },
+	{ value: 'EVEN', label: 'Even only' },
 ];
 const ACTION_OPTIONS: { value: RangeAction; label: string }[] = [
-  { value: 'PLACE', label: 'Place' },
-  { value: 'RELEASE', label: 'Release' },
+	{ value: 'PLACE', label: 'Place' },
+	{ value: 'RELEASE', label: 'Release' },
 ];
 
-interface PlaceBreakdownRow { existing: HoldCategory | null; next: HoldCategory; outcome: 'placed' | 'upgraded' | 'blocked'; count: number }
+interface PlaceBreakdownRow {
+	existing: HoldCategory | null;
+	next: HoldCategory;
+	outcome: 'placed' | 'upgraded' | 'blocked';
+	count: number;
+}
 /** `next` is the resulting hold value ('released'/'downgraded'/'untouched' all still
  *  report it — null for a full release, the downgraded-to category for a downgrade, or
  *  just `existing` again for untouched/blocked) — issue #123's level-aware Release. */
-interface ReleaseBreakdownRow { existing: HoldCategory; next: HoldCategory | null; outcome: 'released' | 'downgraded' | 'blocked' | 'untouched'; count: number }
+interface ReleaseBreakdownRow {
+	existing: HoldCategory;
+	next: HoldCategory | null;
+	outcome: 'released' | 'downgraded' | 'blocked' | 'untouched';
+	count: number;
+}
 interface RangeResult {
-  total: number; placed?: number; upgraded?: number; blocked?: number;
-  released?: number; downgraded?: number; untouched?: number;
-  breakdown?: (PlaceBreakdownRow | ReleaseBreakdownRow)[];
+	total: number;
+	placed?: number;
+	upgraded?: number;
+	blocked?: number;
+	released?: number;
+	downgraded?: number;
+	untouched?: number;
+	breakdown?: (PlaceBreakdownRow | ReleaseBreakdownRow)[];
 }
 
 /** "Hold Inbound" for a real type, "None" for the null (no prior hold) bucket. */
 function holdName(type: HoldCategory | null): string {
-  return type ? HOLD_LABELS[type].name : 'None';
+	return type ? HOLD_LABELS[type].name : 'None';
 }
 
 /**
@@ -105,225 +135,302 @@ function holdName(type: HoldCategory | null): string {
  * design, including the Place-only hold hierarchy (HI = HO < HB < HP) applied server-side.
  */
 function RangeHoldPanel({ onLog }: { onLog: (summary: string) => void }) {
-  const { token, user } = useAuth();
-  const { setMessage, showError } = useMessageBar();
-  const { hidePanel } = useNumpad();
-  const role = (user?.role ?? 'WORKER') as Role;
+	const { token, user } = useAuth();
+	const { setMessage, showError } = useMessageBar();
+	const { hidePanel } = useNumpad();
+	const role = (user?.role ?? 'WORKER') as Role;
 
-  // Start/End Bin + optional Start/End Level (Feature 10) — shared hook, since Aisle is
-  // a separate, bare-filter field (issue #161's own scope) not part of this range shape.
-  const rangeFields = useLocationRangeFields({ onEndBinComplete: hidePanel });
-  // Bare Aisle filter (issue #161) — previously unvalidated ("is this a number" only);
-  // now a real existence check, same as ELA's range ends. Advances to Start Bin on confirm
-  // regardless of validity (via `onConfirm`, matching this screen's own pre-existing
-  // "length drives advance" convention) — `invalid` only washes the box and gates
-  // `canReview` below, it doesn't block the worker from continuing to type the rest of
-  // the range.
-  const aisleFields = useAisleField({
-    onConfirm: useCallback((v) => { if (v.length === 3) rangeFields.focusStartBin(); }, [rangeFields.focusStartBin]),
-  });
-  const {
-    startBinField, endBinField, startLevelField, endLevelField,
-    focusStartBin, focusEndBin, focusStartLevel, focusEndLevel,
-    startBin, endBin, startLevel, endLevel, hasLevelRange, levelRangeValid,
-  } = rangeFields;
+	// Start/End Bin + optional Start/End Level (Feature 10) — shared hook, since Aisle is
+	// a separate, bare-filter field (issue #161's own scope) not part of this range shape.
+	const rangeFields = useLocationRangeFields({ onEndBinComplete: hidePanel });
+	// Bare Aisle filter (issue #161) — previously unvalidated ("is this a number" only);
+	// now a real existence check, same as ELA's range ends. Advances to Start Bin on confirm
+	// regardless of validity (via `onConfirm`, matching this screen's own pre-existing
+	// "length drives advance" convention) — `invalid` only washes the box and gates
+	// `canReview` below, it doesn't block the worker from continuing to type the rest of
+	// the range.
+	const aisleFields = useAisleField({
+		onConfirm: useCallback(
+			(v) => {
+				if (v.length === 3) rangeFields.focusStartBin();
+			},
+			[rangeFields.focusStartBin]
+		),
+	});
+	const {
+		startBinField,
+		endBinField,
+		startLevelField,
+		endLevelField,
+		focusStartBin,
+		focusEndBin,
+		focusStartLevel,
+		focusEndLevel,
+		startBin,
+		endBin,
+		startLevel,
+		endLevel,
+		hasLevelRange,
+		levelRangeValid,
+	} = rangeFields;
 
+	const [binSide, setBinSide] = useState<BinSide>('ALL');
+	const [action, setAction] = useState<RangeAction>('PLACE');
+	const [holdType, setHoldType] = useState<HoldCategory | null>(null);
+	const [reasonCode, setReasonCode] = useState('');
+	const [preview, setPreview] = useState<{ total: number } | null>(null);
+	const [submitting, setSubmitting] = useState(false);
+	// Bumped after every successful submit to force ReasonCodeField to remount — unlike
+	// HoldPanel's usage (which unmounts/remounts the field between placements by only
+	// rendering it while `placing` is truthy), this panel keeps it permanently mounted, so
+	// clearing `reasonCode` alone wouldn't reset the field's own internal dropdown selection.
+	const [reasonCodeKey, setReasonCodeKey] = useState(0);
 
-  const [binSide, setBinSide] = useState<BinSide>('ALL');
-  const [action, setAction] = useState<RangeAction>('PLACE');
-  const [holdType, setHoldType] = useState<HoldCategory | null>(null);
-  const [reasonCode, setReasonCode] = useState('');
-  const [preview, setPreview] = useState<{ total: number } | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  // Bumped after every successful submit to force ReasonCodeField to remount — unlike
-  // HoldPanel's usage (which unmounts/remounts the field between placements by only
-  // rendering it while `placing` is truthy), this panel keeps it permanently mounted, so
-  // clearing `reasonCode` alone wouldn't reset the field's own internal dropdown selection.
-  const [reasonCodeKey, setReasonCodeKey] = useState(0);
+	// Range Place offers every type the role may place (shared policy, #212).
+	const placeableTypes = HOLD_CATEGORIES.filter((t) => hasMinRole(role, HOLD_PLACE_MIN_ROLE[t]));
 
-  // Range Place offers every type the role may place (shared policy, #212).
-  const placeableTypes = HOLD_CATEGORIES.filter((t) => hasMinRole(role, HOLD_PLACE_MIN_ROLE[t]));
+	const aisle = aisleFields.field.value ? parseInt(aisleFields.field.value, 10) : NaN;
+	// Combines this screen's own Aisle existence check (issue #161) with the shared hook's
+	// Bin/Level range validity (Feature 10) — the hook doesn't know about Aisle at all, see
+	// its own doc.
+	const rangeValid = Number.isInteger(aisle) && !aisleFields.invalid && rangeFields.rangeValid;
+	// Release now needs a chosen hold *level* too (issue #123), same as Place needs a hold
+	// type — just not a reason code, since Release has nothing to log a placement reason
+	// for.
+	const canReview = rangeValid && holdType != null && (action === 'RELEASE' || reasonCode !== '');
 
-  const aisle = aisleFields.field.value ? parseInt(aisleFields.field.value, 10) : NaN;
-  // Combines this screen's own Aisle existence check (issue #161) with the shared hook's
-  // Bin/Level range validity (Feature 10) — the hook doesn't know about Aisle at all, see
-  // its own doc.
-  const rangeValid = Number.isInteger(aisle) && !aisleFields.invalid && rangeFields.rangeValid;
-  // Release now needs a chosen hold *level* too (issue #123), same as Place needs a hold
-  // type — just not a reason code, since Release has nothing to log a placement reason
-  // for.
-  const canReview = rangeValid && holdType != null && (action === 'RELEASE' || reasonCode !== '');
+	/** Human-readable summary of the current range, e.g. "Aisle 318, Bin 1–32 (Odd bins
+	 *  only), Levels 4–5" — shared by the success message and the confirmation modal. */
+	function rangeDescription(): string {
+		const binPart = `Aisle ${aisle}, Bin ${startBin}–${endBin}${binSide !== 'ALL' ? ` (${binSide === 'ODD' ? 'Odd' : 'Even'} bins only)` : ''}`;
+		return hasLevelRange ? `${binPart}, Levels ${startLevel}–${endLevel}` : binPart;
+	}
 
-  /** Human-readable summary of the current range, e.g. "Aisle 318, Bin 1–32 (Odd bins
-   *  only), Levels 4–5" — shared by the success message and the confirmation modal. */
-  function rangeDescription(): string {
-    const binPart = `Aisle ${aisle}, Bin ${startBin}–${endBin}${binSide !== 'ALL' ? ` (${binSide === 'ODD' ? 'Odd' : 'Even'} bins only)` : ''}`;
-    return hasLevelRange ? `${binPart}, Levels ${startLevel}–${endLevel}` : binPart;
-  }
+	/** Fetches the range's matching location count and opens the confirmation modal. */
+	async function review() {
+		if (!canReview || submitting) return;
+		try {
+			const params = new URLSearchParams({
+				aisle: String(aisle),
+				startBin: String(startBin),
+				endBin: String(endBin),
+				binSide,
+			});
+			if (hasLevelRange) {
+				params.set('startLevel', String(startLevel));
+				params.set('endLevel', String(endLevel));
+			}
+			const { total } = await apiFetch<{ total: number }>(
+				`/api/locations/range-count?${params}`,
+				token!
+			);
+			setPreview({ total });
+		} catch {
+			setMessage({ type: 'error', text: 'Could not preview this range — please try again' });
+		}
+	}
 
-  /** Fetches the range's matching location count and opens the confirmation modal. */
-  async function review() {
-    if (!canReview || submitting) return;
-    try {
-      const params = new URLSearchParams({ aisle: String(aisle), startBin: String(startBin), endBin: String(endBin), binSide });
-      if (hasLevelRange) { params.set('startLevel', String(startLevel)); params.set('endLevel', String(endLevel)); }
-      const { total } = await apiFetch<{ total: number }>(`/api/locations/range-count?${params}`, token!);
-      setPreview({ total });
-    } catch {
-      setMessage({ type: 'error', text: 'Could not preview this range — please try again' });
-    }
-  }
+	/** Submits the Place or Release range action after confirmation. */
+	async function submit() {
+		setSubmitting(true);
+		try {
+			const { prefix: reasonPrefix, number: reasonNumber } = splitReasonCode(reasonCode);
+			const body = {
+				aisle,
+				startBin,
+				endBin,
+				binSide,
+				...(hasLevelRange ? { startLevel, endLevel } : {}),
+				// Release now sends holdType too (issue #123 — which level to release), just
+				// never a reason code (nothing placed, nothing to log a reason for).
+				holdType,
+				...(action === 'PLACE' ? { reasonPrefix, reasonNumber } : {}),
+			};
+			const result = await apiFetch<RangeResult>('/api/locations/range-hold', token!, {
+				method: action === 'PLACE' ? 'PATCH' : 'DELETE',
+				body: JSON.stringify(body),
+			});
+			playAlert('info');
+			const rangeDesc = rangeDescription();
+			// Message Bar stays short (v1.6.10) — the full per-bucket breakdown (what got
+			// upgraded from what, what got blocked and why) now goes to the session Log instead
+			// of being crammed into the transient Message Bar text.
+			if (action === 'PLACE') {
+				setMessage({
+					type: 'success',
+					text: `Placed ${holdType ? HOLD_LABELS[holdType].name : ''} on ${result.total} locations — ${rangeDesc}`,
+				});
+				const lines = [`Place ${holdType ? HOLD_LABELS[holdType].name : ''} — ${rangeDesc}`];
+				for (const row of (result.breakdown ?? []) as PlaceBreakdownRow[]) {
+					if (row.outcome === 'upgraded')
+						lines.push(`${row.count} upgraded ${holdName(row.existing)} → ${holdName(row.next)}`);
+					else if (row.outcome === 'blocked')
+						lines.push(`${row.count} blocked (existing ${holdName(row.existing)})`);
+					else lines.push(`${row.count} placed (was ${holdName(row.existing)})`);
+				}
+				onLog(lines.join('\n'));
+			} else {
+				// Message Bar reports what actually changed (released + downgraded), not the raw
+				// total — `total` also counts untouched/blocked buckets the worker's chosen level
+				// never affected, which would otherwise overstate what just happened.
+				const changed = (result.released ?? 0) + (result.downgraded ?? 0);
+				setMessage({
+					type: 'success',
+					text: `Released ${holdType ? HOLD_LABELS[holdType].name : ''} on ${changed} locations — ${rangeDesc}`,
+				});
+				const lines = [`Release ${holdType ? HOLD_LABELS[holdType].name : ''} — ${rangeDesc}`];
+				for (const row of (result.breakdown ?? []) as ReleaseBreakdownRow[]) {
+					if (row.outcome === 'released')
+						lines.push(`${row.count} released (was ${holdName(row.existing)})`);
+					else if (row.outcome === 'downgraded')
+						lines.push(`${row.count} downgraded ${holdName(row.existing)} → ${holdName(row.next)}`);
+					else if (row.outcome === 'blocked')
+						lines.push(`${row.count} blocked (still ${holdName(row.existing)}, insufficient role)`);
+					else
+						lines.push(
+							`${row.count} untouched (${holdName(row.existing)} not affected by releasing ${holdType ? HOLD_LABELS[holdType].name : ''})`
+						);
+				}
+				onLog(lines.join('\n'));
+			}
+			aisleFields.clear();
+			rangeFields.clear();
+			setBinSide('ALL');
+			setAction('PLACE');
+			setHoldType(null);
+			setReasonCode('');
+			setReasonCodeKey((k) => k + 1);
+		} catch {
+			showError('Range action failed — please try again');
+		} finally {
+			setSubmitting(false);
+			setPreview(null);
+		}
+	}
 
-  /** Submits the Place or Release range action after confirmation. */
-  async function submit() {
-    setSubmitting(true);
-    try {
-      const { prefix: reasonPrefix, number: reasonNumber } = splitReasonCode(reasonCode);
-      const body = {
-        aisle, startBin, endBin, binSide,
-        ...(hasLevelRange ? { startLevel, endLevel } : {}),
-        // Release now sends holdType too (issue #123 — which level to release), just
-        // never a reason code (nothing placed, nothing to log a reason for).
-        holdType,
-        ...(action === 'PLACE' ? { reasonPrefix, reasonNumber } : {}),
-      };
-      const result = await apiFetch<RangeResult>('/api/locations/range-hold', token!, {
-        method: action === 'PLACE' ? 'PATCH' : 'DELETE',
-        body: JSON.stringify(body),
-      });
-      playAlert('info');
-      const rangeDesc = rangeDescription();
-      // Message Bar stays short (v1.6.10) — the full per-bucket breakdown (what got
-      // upgraded from what, what got blocked and why) now goes to the session Log instead
-      // of being crammed into the transient Message Bar text.
-      if (action === 'PLACE') {
-        setMessage({ type: 'success', text: `Placed ${holdType ? HOLD_LABELS[holdType].name : ''} on ${result.total} locations — ${rangeDesc}` });
-        const lines = [`Place ${holdType ? HOLD_LABELS[holdType].name : ''} — ${rangeDesc}`];
-        for (const row of (result.breakdown ?? []) as PlaceBreakdownRow[]) {
-          if (row.outcome === 'upgraded') lines.push(`${row.count} upgraded ${holdName(row.existing)} → ${holdName(row.next)}`);
-          else if (row.outcome === 'blocked') lines.push(`${row.count} blocked (existing ${holdName(row.existing)})`);
-          else lines.push(`${row.count} placed (was ${holdName(row.existing)})`);
-        }
-        onLog(lines.join('\n'));
-      } else {
-        // Message Bar reports what actually changed (released + downgraded), not the raw
-        // total — `total` also counts untouched/blocked buckets the worker's chosen level
-        // never affected, which would otherwise overstate what just happened.
-        const changed = (result.released ?? 0) + (result.downgraded ?? 0);
-        setMessage({ type: 'success', text: `Released ${holdType ? HOLD_LABELS[holdType].name : ''} on ${changed} locations — ${rangeDesc}` });
-        const lines = [`Release ${holdType ? HOLD_LABELS[holdType].name : ''} — ${rangeDesc}`];
-        for (const row of (result.breakdown ?? []) as ReleaseBreakdownRow[]) {
-          if (row.outcome === 'released') lines.push(`${row.count} released (was ${holdName(row.existing)})`);
-          else if (row.outcome === 'downgraded') lines.push(`${row.count} downgraded ${holdName(row.existing)} → ${holdName(row.next)}`);
-          else if (row.outcome === 'blocked') lines.push(`${row.count} blocked (still ${holdName(row.existing)}, insufficient role)`);
-          else lines.push(`${row.count} untouched (${holdName(row.existing)} not affected by releasing ${holdType ? HOLD_LABELS[holdType].name : ''})`);
-        }
-        onLog(lines.join('\n'));
-      }
-      aisleFields.clear();
-      rangeFields.clear();
-      setBinSide('ALL');
-      setAction('PLACE');
-      setHoldType(null);
-      setReasonCode('');
-      setReasonCodeKey((k) => k + 1);
-    } catch {
-      showError('Range action failed — please try again');
-    } finally {
-      setSubmitting(false);
-      setPreview(null);
-    }
-  }
+	return (
+		// flex-1/min-h-0/overflow-y-auto (WLH fix item 01): this panel's content can run long
+		// enough (Level range + Hold Type + Reason Code, all inline) to push "Review Hold" past
+		// the viewport with no way to reach it — scrolling within the panel itself, instead of
+		// relying on the page never overflowing, keeps the button reachable regardless.
+		<div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 max-w-[720px] pr-1">
+			<div className="flex items-stretch gap-3">
+				<RangeNumBox
+					label="Aisle"
+					field={aisleFields.field}
+					onFocus={aisleFields.focusField}
+					invalid={aisleFields.invalid}
+				/>
+				<div className="w-px bg-[#3A3A3A]" />
+				<RangeNumBox label="Start Bin" field={startBinField} onFocus={focusStartBin} />
+				<RangeNumBox label="End Bin" field={endBinField} onFocus={focusEndBin} />
+				<div className="w-px bg-[#3A3A3A]" />
+				<RangeNumBox label="Start Level" field={startLevelField} onFocus={focusStartLevel} />
+				<RangeNumBox label="End Level" field={endLevelField} onFocus={focusEndLevel} />
+			</div>
+			{!levelRangeValid && (
+				<span className="font-ui text-[13px] text-[#CC0000] -mt-3">
+					Enter both a Start and End Level, or leave both blank.
+				</span>
+			)}
 
-  return (
-    // flex-1/min-h-0/overflow-y-auto (WLH fix item 01): this panel's content can run long
-    // enough (Level range + Hold Type + Reason Code, all inline) to push "Review Hold" past
-    // the viewport with no way to reach it — scrolling within the panel itself, instead of
-    // relying on the page never overflowing, keeps the button reachable regardless.
-    <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 max-w-[720px] pr-1">
-      <div className="flex items-stretch gap-3">
-        <RangeNumBox label="Aisle" field={aisleFields.field} onFocus={aisleFields.focusField} invalid={aisleFields.invalid} />
-        <div className="w-px bg-[#3A3A3A]" />
-        <RangeNumBox label="Start Bin" field={startBinField} onFocus={focusStartBin} />
-        <RangeNumBox label="End Bin" field={endBinField} onFocus={focusEndBin} />
-        <div className="w-px bg-[#3A3A3A]" />
-        <RangeNumBox label="Start Level" field={startLevelField} onFocus={focusStartLevel} />
-        <RangeNumBox label="End Level" field={endLevelField} onFocus={focusEndLevel} />
-      </div>
-      {!levelRangeValid && (
-        <span className="font-ui text-[13px] text-[#CC0000] -mt-3">Enter both a Start and End Level, or leave both blank.</span>
-      )}
+			<div className="flex flex-col gap-1">
+				<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+					Bin Side
+				</span>
+				<SegmentedControl options={BIN_SIDE_OPTIONS} value={binSide} onChange={setBinSide} />
+			</div>
 
-      <div className="flex flex-col gap-1">
-        <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Bin Side</span>
-        <SegmentedControl options={BIN_SIDE_OPTIONS} value={binSide} onChange={setBinSide} />
-      </div>
+			<div className="flex flex-col gap-1">
+				<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+					Action
+				</span>
+				<SegmentedControl
+					options={ACTION_OPTIONS}
+					value={action}
+					onChange={(a) => {
+						setAction(a);
+						setHoldType(null);
+					}}
+				/>
+			</div>
 
-      <div className="flex flex-col gap-1">
-        <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Action</span>
-        <SegmentedControl options={ACTION_OPTIONS} value={action} onChange={(a) => { setAction(a); setHoldType(null); }} />
-      </div>
-
-      {/* Hold Type picker (issue #123 — Release previously never showed one at all,
+			{/* Hold Type picker (issue #123 — Release previously never showed one at all,
           unconditionally clearing every hold bucket in range with no way to pick a level).
           Release offers every category, not just `placeableTypes` (a Place-role filter
           that has nothing to do with who can *release* a given level — that's checked
           server-side per HOLD_REMOVE_MIN_ROLE and surfaced as a per-bucket "blocked"
           outcome instead, same as Place already does for its own role gate). */}
-      <div className="flex flex-col gap-2">
-        <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
-          {action === 'PLACE' ? 'Hold Type' : 'Release Level'}
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          {(action === 'PLACE' ? placeableTypes : (Object.keys(HOLD_LABELS) as HoldCategory[])).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setHoldType(t)}
-              className={`flex flex-col items-start gap-0.5 px-4 py-3 rounded-[10px] border text-left transition-colors ${
-                holdType === t ? 'border-[#CC0000] bg-[#CC0000]/10' : 'border-[#3A3A3A] hover:border-[#555]'
-              }`}
-            >
-              <span className="font-ui text-[16px] font-semibold text-white">{HOLD_LABELS[t].name}</span>
-              <span className="font-ui text-[13px] text-[#9A9A9A]">{HOLD_LABELS[t].blocks}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+			<div className="flex flex-col gap-2">
+				<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+					{action === 'PLACE' ? 'Hold Type' : 'Release Level'}
+				</span>
+				<div className="grid grid-cols-2 gap-2">
+					{(action === 'PLACE' ? placeableTypes : (Object.keys(HOLD_LABELS) as HoldCategory[])).map(
+						(t) => (
+							<button
+								key={t}
+								type="button"
+								onClick={() => setHoldType(t)}
+								className={`flex flex-col items-start gap-0.5 px-4 py-3 rounded-[10px] border text-left transition-colors ${
+									holdType === t
+										? 'border-[#CC0000] bg-[#CC0000]/10'
+										: 'border-[#3A3A3A] hover:border-[#555]'
+								}`}
+							>
+								<span className="font-ui text-[16px] font-semibold text-white">
+									{HOLD_LABELS[t].name}
+								</span>
+								<span className="font-ui text-[13px] text-[#9A9A9A]">{HOLD_LABELS[t].blocks}</span>
+							</button>
+						)
+					)}
+				</div>
+			</div>
 
-      {/* Reason Code stays Place-only — Release has nothing placed to log a reason for. */}
-      {action === 'PLACE' && (
-        <ReasonCodeField key={reasonCodeKey} domain="HOLD" value={reasonCode} onChange={setReasonCode} label="Reason Code" />
-      )}
+			{/* Reason Code stays Place-only — Release has nothing placed to log a reason for. */}
+			{action === 'PLACE' && (
+				<ReasonCodeField
+					key={reasonCodeKey}
+					domain="HOLD"
+					value={reasonCode}
+					onChange={setReasonCode}
+					label="Reason Code"
+				/>
+			)}
 
-      <button
-        type="button"
-        onClick={() => void review()}
-        disabled={!canReview}
-        className="h-[56px] px-5 rounded-[12px] font-ui text-[16px] font-semibold text-white bg-[#003366] hover:bg-[#004488] disabled:opacity-40 transition-colors self-start"
-      >
-        Review {action === 'PLACE' ? 'Hold' : 'Release'}
-      </button>
+			<button
+				type="button"
+				onClick={() => void review()}
+				disabled={!canReview}
+				className="h-[56px] px-5 rounded-[12px] font-ui text-[16px] font-semibold text-white bg-[#003366] hover:bg-[#004488] disabled:opacity-40 transition-colors self-start"
+			>
+				Review {action === 'PLACE' ? 'Hold' : 'Release'}
+			</button>
 
-      {preview && (
-        <ConfirmDialog
-          title={action === 'PLACE' ? 'Place range hold?' : 'Release range holds?'}
-          message={
-            action === 'PLACE'
-              ? `Place a ${holdType ? HOLD_LABELS[holdType].name : ''} hold on Aisle ${aisle}, Bin ${startBin} through Bin ${endBin}${binSide !== 'ALL' ? ` (${binSide === 'ODD' ? 'Odd' : 'Even'} bins only)` : ''}${hasLevelRange ? `, Levels ${startLevel}–${endLevel}` : ''} — ${preview.total} locations in range.`
-              : `Release ${holdType ? HOLD_LABELS[holdType].name : ''} on Aisle ${aisle}, Bin ${startBin} through Bin ${endBin}${binSide !== 'ALL' ? ` (${binSide === 'ODD' ? 'Odd' : 'Even'} bins only)` : ''}${hasLevelRange ? `, Levels ${startLevel}–${endLevel}` : ''} — ${preview.total} locations in range.`
-          }
-          confirmLabel={submitting ? 'Working…' : 'Confirm'}
-          variant={action === 'RELEASE' ? 'primary' : 'danger'}
-          onConfirm={() => void submit()}
-          onCancel={() => setPreview(null)}
-        />
-      )}
-    </div>
-  );
+			{preview && (
+				<ConfirmDialog
+					title={action === 'PLACE' ? 'Place range hold?' : 'Release range holds?'}
+					message={
+						action === 'PLACE'
+							? `Place a ${holdType ? HOLD_LABELS[holdType].name : ''} hold on Aisle ${aisle}, Bin ${startBin} through Bin ${endBin}${binSide !== 'ALL' ? ` (${binSide === 'ODD' ? 'Odd' : 'Even'} bins only)` : ''}${hasLevelRange ? `, Levels ${startLevel}–${endLevel}` : ''} — ${preview.total} locations in range.`
+							: `Release ${holdType ? HOLD_LABELS[holdType].name : ''} on Aisle ${aisle}, Bin ${startBin} through Bin ${endBin}${binSide !== 'ALL' ? ` (${binSide === 'ODD' ? 'Odd' : 'Even'} bins only)` : ''}${hasLevelRange ? `, Levels ${startLevel}–${endLevel}` : ''} — ${preview.total} locations in range.`
+					}
+					confirmLabel={submitting ? 'Working…' : 'Confirm'}
+					variant={action === 'RELEASE' ? 'primary' : 'danger'}
+					onConfirm={() => void submit()}
+					onCancel={() => setPreview(null)}
+				/>
+			)}
+		</div>
+	);
 }
 
-interface HoldLogEntry { id: number; time: string; summary: string }
+interface HoldLogEntry {
+	id: number;
+	time: string;
+	summary: string;
+}
 
 /**
  * Right-side session log of every hold action taken this visit to WLH, both modes
@@ -335,29 +442,38 @@ interface HoldLogEntry { id: number; time: string; summary: string }
  * cross-session record.
  */
 function HoldLogPanel({ entries }: { entries: HoldLogEntry[] }) {
-  return (
-    <div className="w-[340px] shrink-0 flex flex-col gap-3 rounded-[12px] border border-[#3A3A3A] bg-[#0D0D0D] p-4 overflow-y-auto">
-      <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Hold Log</span>
-      {entries.length === 0 ? (
-        <p className="font-ui text-[14px] text-[#666]">No hold actions yet this session.</p>
-      ) : (
-        entries.map((entry) => {
-          const [header, ...rest] = entry.summary.split('\n');
-          return (
-            <div key={entry.id} className="flex flex-col gap-1 pb-3 border-b border-[#2A2A2A] last:border-b-0 last:pb-0">
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-ui text-[14px] font-semibold text-white">{header}</span>
-                <span className="font-ui text-[11px] text-[#666] shrink-0 mt-0.5">{entry.time}</span>
-              </div>
-              {rest.map((line, i) => (
-                <span key={i} className="font-ui text-[13px] text-[#9A9A9A]">{line}</span>
-              ))}
-            </div>
-          );
-        })
-      )}
-    </div>
-  );
+	return (
+		<div className="w-[340px] shrink-0 flex flex-col gap-3 rounded-[12px] border border-[#3A3A3A] bg-[#0D0D0D] p-4 overflow-y-auto">
+			<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+				Hold Log
+			</span>
+			{entries.length === 0 ? (
+				<p className="font-ui text-[14px] text-[#666]">No hold actions yet this session.</p>
+			) : (
+				entries.map((entry) => {
+					const [header, ...rest] = entry.summary.split('\n');
+					return (
+						<div
+							key={entry.id}
+							className="flex flex-col gap-1 pb-3 border-b border-[#2A2A2A] last:border-b-0 last:pb-0"
+						>
+							<div className="flex items-start justify-between gap-2">
+								<span className="font-ui text-[14px] font-semibold text-white">{header}</span>
+								<span className="font-ui text-[11px] text-[#666] shrink-0 mt-0.5">
+									{entry.time}
+								</span>
+							</div>
+							{rest.map((line, i) => (
+								<span key={i} className="font-ui text-[13px] text-[#9A9A9A]">
+									{line}
+								</span>
+							))}
+						</div>
+					);
+				})
+			)}
+		</div>
+	);
 }
 
 /**
@@ -369,132 +485,163 @@ function HoldLogPanel({ entries }: { entries: HoldLogEntry[] }) {
  * bin range at once, via the mode toggle below. See DevNotes/Screen-Specs/WLH.md.
  */
 export function WLHPage() {
-  const { token, user } = useAuth();
-  const { clearMessage, showError } = useMessageBar();
-  const { hidePanel: hideModeSwitchPanel } = useNumpad();
-  const [searchParams] = useSearchParams();
-  const role = (user?.role ?? 'WORKER') as Role;
-  const canUseRangeMode = hasMinRole(role, 'IM');
+	const { token, user } = useAuth();
+	const { clearMessage, showError } = useMessageBar();
+	const { hidePanel: hideModeSwitchPanel } = useNumpad();
+	const [searchParams] = useSearchParams();
+	const role = (user?.role ?? 'WORKER') as Role;
+	const canUseRangeMode = hasMinRole(role, 'IM');
 
-  const [mode, setModeState] = useState<'single' | 'range'>('single');
-  // Switching modes unmounts whichever field currently holds the numpad's active
-  // registration (LocationEntryFields' Aisle field auto-focuses on mount) without ever
-  // running its own cleanup — clearing it explicitly here avoids leaving the numpad open
-  // and "bound" to a field that no longer exists on screen.
-  const setMode = useCallback((m: 'single' | 'range') => { hideModeSwitchPanel(); setModeState(m); }, [hideModeSwitchPanel]);
-  // Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
-  // WLHContext.tsx's own doc comment; mirrors LII/PII/ISI's identical pattern.
-  const { locationId, setLocationId } = useWLH();
-  const [checking, setChecking] = useState(false);
-  // Red-wash invalid state (App-Wide item 9, v1.7.0) — a single combined Aisle+Bin+Level
-  // existence lookup with no per-box check, so this washes as a group via
-  // LocationEntryFields' new `groupInvalid` prop (same reasoning as PAR's DPCI).
-  const [locationInvalid, setLocationInvalid] = useState(false);
+	const [mode, setModeState] = useState<'single' | 'range'>('single');
+	// Switching modes unmounts whichever field currently holds the numpad's active
+	// registration (LocationEntryFields' Aisle field auto-focuses on mount) without ever
+	// running its own cleanup — clearing it explicitly here avoids leaving the numpad open
+	// and "bound" to a field that no longer exists on screen.
+	const setMode = useCallback(
+		(m: 'single' | 'range') => {
+			hideModeSwitchPanel();
+			setModeState(m);
+		},
+		[hideModeSwitchPanel]
+	);
+	// Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
+	// WLHContext.tsx's own doc comment; mirrors LII/PII/ISI's identical pattern.
+	const { locationId, setLocationId } = useWLH();
+	const [checking, setChecking] = useState(false);
+	// Red-wash invalid state (App-Wide item 9, v1.7.0) — a single combined Aisle+Bin+Level
+	// existence lookup with no per-box check, so this washes as a group via
+	// LocationEntryFields' new `groupInvalid` prop (same reasoning as PAR's DPCI).
+	const [locationInvalid, setLocationInvalid] = useState(false);
 
-  // Session hold log (v1.6.10) — shared by both modes, so it's lifted up here rather than
-  // owned by RangeHoldPanel or HoldPanel individually.
-  const [logEntries, setLogEntries] = useState<HoldLogEntry[]>([]);
-  const logIdRef = useRef(0);
-  /** Prepends a new entry (current time + summary text) to the session Hold Log — shared by both Single and Range mode via HoldPanel's onAction / RangeHoldPanel's onLog. */
-  const addLogEntry = useCallback((summary: string) => {
-    logIdRef.current += 1;
-    setLogEntries((prev) => [
-      { id: logIdRef.current, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), summary },
-      ...prev,
-    ]);
-  }, []);
+	// Session hold log (v1.6.10) — shared by both modes, so it's lifted up here rather than
+	// owned by RangeHoldPanel or HoldPanel individually.
+	const [logEntries, setLogEntries] = useState<HoldLogEntry[]>([]);
+	const logIdRef = useRef(0);
+	/** Prepends a new entry (current time + summary text) to the session Hold Log — shared by both Single and Range mode via HoldPanel's onAction / RangeHoldPanel's onLog. */
+	const addLogEntry = useCallback((summary: string) => {
+		logIdRef.current += 1;
+		setLogEntries((prev) => [
+			{
+				id: logIdRef.current,
+				time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+				summary,
+			},
+			...prev,
+		]);
+	}, []);
 
-  /** Looks up a location (by 6- or 8-digit id) via the API and reconstructs the canonical 8-digit id from the resolved fields. */
-  const resolveLocation = useCallback(async (id: string) => {
-    setChecking(true);
-    try {
-      const data = await apiFetch<{ aisle: number; bin: number; level: number }>(`/api/locations/${id}`, token!);
-      // Reconstruct the canonical 8-digit id from the resolved fields — a 6-digit lookup
-      // (the demo button only knows Aisle+Bin) would otherwise leave locationId
-      // level-ambiguous, and the Hold endpoints require an exact 8-digit id.
-      setLocationId(
-        String(data.aisle).padStart(3, '0') + String(data.bin).padStart(3, '0') + String(data.level).padStart(2, '0'),
-      );
-      setLocationInvalid(false);
-      clearMessage();
-    } catch {
-      showError('Location not found');
-      // Deliberately does NOT clear/remount the Aisle/Bin/Level entry boxes (direct
-      // instruction) — a bad scan/entry should stay visible so the worker can see and
-      // correct what they typed, matching PII's v1.6.7 "field clears on failed scan" fix.
-      setLocationId(null);
-      setLocationInvalid(true);
-    } finally {
-      setChecking(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, clearMessage]);
+	/** Looks up a location (by 6- or 8-digit id) via the API and reconstructs the canonical 8-digit id from the resolved fields. */
+	const resolveLocation = useCallback(
+		async (id: string) => {
+			setChecking(true);
+			try {
+				const data = await apiFetch<{ aisle: number; bin: number; level: number }>(
+					`/api/locations/${id}`,
+					token!
+				);
+				// Reconstruct the canonical 8-digit id from the resolved fields — a 6-digit lookup
+				// (the demo button only knows Aisle+Bin) would otherwise leave locationId
+				// level-ambiguous, and the Hold endpoints require an exact 8-digit id.
+				setLocationId(
+					String(data.aisle).padStart(3, '0') +
+						String(data.bin).padStart(3, '0') +
+						String(data.level).padStart(2, '0')
+				);
+				setLocationInvalid(false);
+				clearMessage();
+			} catch {
+				showError('Location not found');
+				// Deliberately does NOT clear/remount the Aisle/Bin/Level entry boxes (direct
+				// instruction) — a bad scan/entry should stay visible so the worker can see and
+				// correct what they typed, matching PII's v1.6.7 "field clears on failed scan" fix.
+				setLocationId(null);
+				setLocationInvalid(true);
+			} finally {
+				setChecking(false);
+			}
+		},
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[token, clearMessage]
+	);
 
-  // Pre-population via ?id= (LII's "Hold" button, or a future quick-hold navigation).
-  const idParam = searchParams.get('id');
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount effect (URL ?id= pre-population)
-    if (idParam) void resolveLocation(idParam);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idParam]);
+	// Pre-population via ?id= (LII's "Hold" button, or a future quick-hold navigation).
+	const idParam = searchParams.get('id');
+	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount effect (URL ?id= pre-population)
+		if (idParam) void resolveLocation(idParam);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [idParam]);
 
-  // Demo buttons (Feature 9, Phase 2) — Location ID's own Demo Scanner is now owned
-  // internally by LocationEntryFields itself (`demoScanner` prop below), the same way
-  // Pallet ID's Demo Scanner moved into PalletIdField in Phase 1. WLH's own "Find Held
-  // Location"/"Find Available Location" buttons (issue #15) are retired — the new Hold
-  // axis (Not Held / Hold Any / Hold In / Hold Out / Hold Both / Hold Perm) in the Demo
-  // Scanner's Filter popup covers the same queries through one consistent UI (direct
-  // instruction). Still hidden entirely in Range mode (issue #14) — LocationEntryFields
-  // itself isn't even rendered there (see RangeHoldPanel below), so there's nothing to gate.
+	// Demo buttons (Feature 9, Phase 2) — Location ID's own Demo Scanner is now owned
+	// internally by LocationEntryFields itself (`demoScanner` prop below), the same way
+	// Pallet ID's Demo Scanner moved into PalletIdField in Phase 1. WLH's own "Find Held
+	// Location"/"Find Available Location" buttons (issue #15) are retired — the new Hold
+	// axis (Not Held / Hold Any / Hold In / Hold Out / Hold Both / Hold Perm) in the Demo
+	// Scanner's Filter popup covers the same queries through one consistent UI (direct
+	// instruction). Still hidden entirely in Range mode (issue #14) — LocationEntryFields
+	// itself isn't even rendered there (see RangeHoldPanel below), so there's nothing to gate.
 
-  // ── Render ───────────────────────────────────────────────────────────────────
+	// ── Render ───────────────────────────────────────────────────────────────────
 
-  return (
-    <div className="absolute inset-0 flex flex-col p-6 gap-5 select-none">
-      {/* Mode toggle (issue #14) — IM+ only; Range mode is never mounted for sub-IM roles,
+	return (
+		<div className="absolute inset-0 flex flex-col p-6 gap-5 select-none">
+			{/* Mode toggle (issue #14) — IM+ only; Range mode is never mounted for sub-IM roles,
           matching the server-side IM+ floor enforced on every range endpoint. */}
-      {canUseRangeMode && (
-        <SegmentedControl
-          options={[{ value: 'single' as const, label: 'Single Location' }, { value: 'range' as const, label: 'Range' }]}
-          value={mode}
-          onChange={setMode}
-        />
-      )}
+			{canUseRangeMode && (
+				<SegmentedControl
+					options={[
+						{ value: 'single' as const, label: 'Single Location' },
+						{ value: 'range' as const, label: 'Range' },
+					]}
+					value={mode}
+					onChange={setMode}
+				/>
+			)}
 
-      {/* Two-column layout (v1.6.10): main content on the left, session Hold Log always
+			{/* Two-column layout (v1.6.10): main content on the left, session Hold Log always
           visible on the right — not gated on a scan/action having happened yet, per direct
           instruction (the log itself renders its own "No hold actions yet" empty state). */}
-      <div className="flex-1 min-h-0 flex gap-6">
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-5">
-          {mode === 'range' ? (
-            <RangeHoldPanel onLog={addLogEntry} />
-          ) : (
-            <>
-              <LocationEntryFields onResolved={resolveLocation} groupInvalid={locationInvalid} demoScanner />
+			<div className="flex-1 min-h-0 flex gap-6">
+				<div className="flex-1 min-w-0 min-h-0 flex flex-col gap-5">
+					{mode === 'range' ? (
+						<RangeHoldPanel onLog={addLogEntry} />
+					) : (
+						<>
+							<LocationEntryFields
+								onResolved={resolveLocation}
+								groupInvalid={locationInvalid}
+								demoScanner
+							/>
 
-              {/* Always visible from navigation (v1.6.10, direct instruction) — the
+							{/* Always visible from navigation (v1.6.10, direct instruction) — the
                   Location indicator and HoldPanel no longer wait for a resolved location;
                   HoldPanel itself renders an inert "—"/disabled-controls state until one
                   exists. `checking` only adds a "Loading…" note next to the indicator,
                   it doesn't hide the structure while a lookup is in flight. */}
-              <div className="flex-1 flex flex-col overflow-y-auto max-w-[720px] gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="font-ui text-[14px] font-medium text-[#9A9A9A] uppercase tracking-wider">Location</span>
-                  {locationId ? (
-                    <LiveId type="location" id={locationId} className="!text-[28px] !font-bold" />
-                  ) : (
-                    <span className="font-data text-[28px] font-bold text-[#666]">—</span>
-                  )}
-                  {checking && <span className="font-ui text-[14px] text-[#9A9A9A] animate-pulse">Loading…</span>}
-                </div>
-                <HoldPanel locationId={locationId} onAction={addLogEntry} />
-              </div>
-            </>
-          )}
-        </div>
+							<div className="flex-1 flex flex-col overflow-y-auto max-w-[720px] gap-4">
+								<div className="flex items-center gap-3">
+									<span className="font-ui text-[14px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+										Location
+									</span>
+									{locationId ? (
+										<LiveId type="location" id={locationId} className="!text-[28px] !font-bold" />
+									) : (
+										<span className="font-data text-[28px] font-bold text-[#666]">—</span>
+									)}
+									{checking && (
+										<span className="font-ui text-[14px] text-[#9A9A9A] animate-pulse">
+											Loading…
+										</span>
+									)}
+								</div>
+								<HoldPanel locationId={locationId} onAction={addLogEntry} />
+							</div>
+						</>
+					)}
+				</div>
 
-        <HoldLogPanel entries={logEntries} />
-      </div>
-    </div>
-  );
+				<HoldLogPanel entries={logEntries} />
+			</div>
+		</div>
+	);
 }

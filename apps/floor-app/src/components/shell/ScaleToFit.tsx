@@ -16,26 +16,26 @@ const CANVAS_HEIGHT = 1024;
  * block (CSS spec) — so AppShell's `fixed inset-0` screens scale along with everything else.
  */
 export function ScaleToFit({ children }: { children: React.ReactNode }) {
-  const [scale, setScale] = useState(1);
+	const [scale, setScale] = useState(1);
 
-  useEffect(() => {
-    /** Recomputes the scale factor that fits the fixed canvas inside the current viewport. */
-    function recompute() {
-      setScale(Math.min(window.innerWidth / CANVAS_WIDTH, window.innerHeight / CANVAS_HEIGHT));
-    }
-    recompute();
-    window.addEventListener('resize', recompute);
-    return () => window.removeEventListener('resize', recompute);
-  }, []);
+	useEffect(() => {
+		/** Recomputes the scale factor that fits the fixed canvas inside the current viewport. */
+		function recompute() {
+			setScale(Math.min(window.innerWidth / CANVAS_WIDTH, window.innerHeight / CANVAS_HEIGHT));
+		}
+		recompute();
+		window.addEventListener('resize', recompute);
+		return () => window.removeEventListener('resize', recompute);
+	}, []);
 
-  return (
-    <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden">
-      <div
-        style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT, transform: `scale(${scale})` }}
-        className="relative shrink-0"
-      >
-        {children}
-      </div>
-    </div>
-  );
+	return (
+		<div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden">
+			<div
+				style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT, transform: `scale(${scale})` }}
+				className="relative shrink-0"
+			>
+				{children}
+			</div>
+		</div>
+	);
 }

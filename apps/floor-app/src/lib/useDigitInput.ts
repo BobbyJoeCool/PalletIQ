@@ -19,26 +19,26 @@ import { useRef, useState } from 'react';
  * treatment, since removing a character is unambiguous either way.
  */
 export function useDigitInput(initialValue = '', maxLength = 2) {
-  const [input, setInput] = useState(initialValue);
-  const freshRef = useRef(initialValue !== '');
+	const [input, setInput] = useState(initialValue);
+	const freshRef = useRef(initialValue !== '');
 
-  function pressDigit(d: string) {
-    setInput((v) => {
-      const base = freshRef.current ? '' : v;
-      freshRef.current = false;
-      return base.length >= maxLength ? base : base + d;
-    });
-  }
+	function pressDigit(d: string) {
+		setInput((v) => {
+			const base = freshRef.current ? '' : v;
+			freshRef.current = false;
+			return base.length >= maxLength ? base : base + d;
+		});
+	}
 
-  function backspace() {
-    freshRef.current = false;
-    setInput((v) => v.slice(0, -1));
-  }
+	function backspace() {
+		freshRef.current = false;
+		setInput((v) => v.slice(0, -1));
+	}
 
-  function reset() {
-    freshRef.current = false;
-    setInput('');
-  }
+	function reset() {
+		freshRef.current = false;
+		setInput('');
+	}
 
-  return { input, pressDigit, backspace, reset };
+	return { input, pressDigit, backspace, reset };
 }

@@ -6,8 +6,8 @@ import type { Role } from '../../shared/roles.js';
 export type { Role };
 
 export interface JwtPayload {
-  zNumber: string;
-  role: Role;
+	zNumber: string;
+	role: Role;
 }
 
 /** Reads the JWT signing secret from the environment as a Buffer for jose to consume. */
@@ -24,11 +24,11 @@ const getSecret = () => Buffer.from(process.env.JWT_SECRET!, 'utf-8');
  * @returns Signed JWT string
  */
 export async function signToken(payload: JwtPayload): Promise<string> {
-  return new SignJWT({ zNumber: payload.zNumber, role: payload.role })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime('12h')
-    .sign(getSecret());
+	return new SignJWT({ zNumber: payload.zNumber, role: payload.role })
+		.setProtectedHeader({ alg: 'HS256' })
+		.setIssuedAt()
+		.setExpirationTime('12h')
+		.sign(getSecret());
 }
 
 /**
@@ -40,9 +40,9 @@ export async function signToken(payload: JwtPayload): Promise<string> {
  * @throws If the token is expired, tampered with, or otherwise invalid
  */
 export async function verifyToken(token: string): Promise<JwtPayload> {
-  const { payload } = await jwtVerify(token, getSecret());
-  return {
-    zNumber: payload.zNumber as string,
-    role: payload.role as Role,
-  };
+	const { payload } = await jwtVerify(token, getSecret());
+	return {
+		zNumber: payload.zNumber as string,
+		role: payload.role as Role,
+	};
 }

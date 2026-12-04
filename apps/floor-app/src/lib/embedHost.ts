@@ -10,19 +10,19 @@ import type { AuthUser } from './api';
 
 /** A session handed over by the desktop app: its own already-issued JWT and user. */
 export interface HostSession {
-  token: string;
-  user: AuthUser;
+	token: string;
+	user: AuthUser;
 }
 
 /** What the desktop app's webview preload exposes. The reply is untrusted until checked. */
 interface PalletiqEmbedBridge {
-  requestSession: () => Promise<unknown>;
+	requestSession: () => Promise<unknown>;
 }
 
 declare global {
-  interface Window {
-    palletiqEmbed?: PalletiqEmbedBridge;
-  }
+	interface Window {
+		palletiqEmbed?: PalletiqEmbedBridge;
+	}
 }
 
 /** How long to wait for the desktop app to answer before reporting a failure. */
@@ -32,7 +32,7 @@ const HOST_SESSION_TIMEOUT_MS = 10_000;
  * @returns true when this floor app is running inside the desktop app's embedded window
  */
 export function isEmbeddedInDesktop(): boolean {
-  return typeof window.palletiqEmbed?.requestSession === 'function';
+	return typeof window.palletiqEmbed?.requestSession === 'function';
 }
 
 /**
@@ -42,17 +42,17 @@ export function isEmbeddedInDesktop(): boolean {
  * @returns true if it carries a token string and a user with the AuthUser fields
  */
 function isHostSession(value: unknown): value is HostSession {
-  if (typeof value !== 'object' || value === null) return false;
-  const { token, user } = value as { token?: unknown; user?: unknown };
-  if (typeof token !== 'string' || token.length === 0) return false;
-  if (typeof user !== 'object' || user === null) return false;
-  const u = user as Record<string, unknown>;
-  return (
-    typeof u.zNumber === 'string' &&
-    typeof u.firstName === 'string' &&
-    typeof u.lastName === 'string' &&
-    typeof u.role === 'string'
-  );
+	if (typeof value !== 'object' || value === null) return false;
+	const { token, user } = value as { token?: unknown; user?: unknown };
+	if (typeof token !== 'string' || token.length === 0) return false;
+	if (typeof user !== 'object' || user === null) return false;
+	const u = user as Record<string, unknown>;
+	return (
+		typeof u.zNumber === 'string' &&
+		typeof u.firstName === 'string' &&
+		typeof u.lastName === 'string' &&
+		typeof u.role === 'string'
+	);
 }
 
 /**
@@ -65,19 +65,19 @@ function isHostSession(value: unknown): value is HostSession {
  *   desktop app does not answer in time, "HOST_SESSION_INVALID" if the reply is malformed
  */
 export async function requestHostSession(): Promise<HostSession> {
-  const bridge = window.palletiqEmbed;
-  if (!bridge) throw new Error('NOT_EMBEDDED');
+	const bridge = window.palletiqEmbed;
+	if (!bridge) throw new Error('NOT_EMBEDDED');
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('HOST_SESSION_TIMEOUT')), HOST_SESSION_TIMEOUT_MS);
-  });
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error('HOST_SESSION_TIMEOUT')), HOST_SESSION_TIMEOUT_MS);
+	});
 
-  try {
-    const reply = await Promise.race([bridge.requestSession(), timeout]);
-    if (!isHostSession(reply)) throw new Error('HOST_SESSION_INVALID');
-    return reply;
-  } finally {
-    clearTimeout(timer);
-  }
+	try {
+		const reply = await Promise.race([bridge.requestSession(), timeout]);
+		if (!isHostSession(reply)) throw new Error('HOST_SESSION_INVALID');
+		return reply;
+	} finally {
+		clearTimeout(timer);
+	}
 }

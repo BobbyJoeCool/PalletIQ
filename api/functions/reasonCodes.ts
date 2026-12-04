@@ -18,24 +18,24 @@ import { getReasonCodesForDomain, getUserAccessiblePrefixes } from '../lib/reaso
  * @throws 400 INVALID_INPUT if `domain` is missing or not one of the two known values
  */
 async function getReasonCodes(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
+	const auth = await requireAuth(req);
 
-  const domain = new URL(req.url).searchParams.get('domain');
-  if (domain !== 'HOLD' && domain !== 'PALLET_ADJUST') {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const domain = new URL(req.url).searchParams.get('domain');
+	if (domain !== 'HOLD' && domain !== 'PALLET_ADJUST') {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  const [prefixes, reasons] = await Promise.all([
-    getUserAccessiblePrefixes(auth.zNumber, auth.role),
-    getReasonCodesForDomain(domain),
-  ]);
+	const [prefixes, reasons] = await Promise.all([
+		getUserAccessiblePrefixes(auth.zNumber, auth.role),
+		getReasonCodesForDomain(domain),
+	]);
 
-  return { prefixes, reasons };
+	return { prefixes, reasons };
 }
 
 app.http('getReasonCodes', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'reason-codes',
-  handler: withHandler(getReasonCodes),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'reason-codes',
+	handler: withHandler(getReasonCodes),
 });

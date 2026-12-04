@@ -10,8 +10,11 @@
 import type { Prisma } from '../generated/prisma/index.js';
 import prisma from './prisma.js';
 import {
-  OPEN_CONTAINER_STATUSES, VERIFIED_STATUS, canCancelFullCase, canCancelSspMaster,
-  type ContainerStatus,
+	OPEN_CONTAINER_STATUSES,
+	VERIFIED_STATUS,
+	canCancelFullCase,
+	canCancelSspMaster,
+	type ContainerStatus,
 } from '../../shared/containerStatus.js';
 import { CID_TYPE, type CidTypeCode } from './cidParser.js';
 
@@ -25,7 +28,7 @@ const PULL_PENDING_STATUSES = ['CA_PULL_PEND', 'FP_PULL_PEND'];
 
 /** `where` fragment: the container is open against its pallet. */
 export function whereOpenContainer(): { status: { in: ContainerStatus[] } } {
-  return { status: { in: [...OPEN_CONTAINER_STATUSES] } };
+	return { status: { in: [...OPEN_CONTAINER_STATUSES] } };
 }
 
 /**
@@ -34,22 +37,24 @@ export function whereOpenContainer(): { status: { in: ContainerStatus[] } } {
  * @returns true if the pallet was returned to STORED
  */
 async function recomputePalletPullPending(db: Db, palletId: number): Promise<boolean> {
-  const remainingOpen = await db.container.count({ where: { pid: palletId, ...whereOpenContainer() } });
-  if (remainingOpen > 0) return false;
-  const { count } = await db.pallet.updateMany({
-    where: { pid: palletId, status: { in: PULL_PENDING_STATUSES } },
-    data: { status: 'STORED' },
-  });
-  return count > 0;
+	const remainingOpen = await db.container.count({
+		where: { pid: palletId, ...whereOpenContainer() },
+	});
+	if (remainingOpen > 0) return false;
+	const { count } = await db.pallet.updateMany({
+		where: { pid: palletId, status: { in: PULL_PENDING_STATUSES } },
+		data: { status: 'STORED' },
+	});
+	return count > 0;
 }
 
 /** Pallet field writes that ride along with a pull (quantities, last-pulled stamp). */
 export interface PullPalletUpdate {
-  currentPallets: number;
-  currentCartons: number;
-  currentSSPs: number;
-  lastPulledByZ: string;
-  lastPulledAt: Date;
+	currentPallets: number;
+	currentCartons: number;
+	currentSSPs: number;
+	lastPulledByZ: string;
+	lastPulledAt: Date;
 }
 
 /**
@@ -58,24 +63,26 @@ export interface PullPalletUpdate {
  * @returns whether the pallet was returned to STORED
  */
 export async function pullContainerTx(
-  tx: Db,
-  params: { cid: string; palletId: number; palletUpdate: PullPalletUpdate },
+	tx: Db,
+	params: { cid: string; palletId: number; palletUpdate: PullPalletUpdate }
 ): Promise<{ palletReleased: boolean }> {
-  await tx.container.update({ where: { cid: params.cid }, data: { status: VERIFIED_STATUS } });
-  await tx.pallet.update({ where: { pid: params.palletId }, data: params.palletUpdate });
-  return { palletReleased: await recomputePalletPullPending(tx, params.palletId) };
+	await tx.container.update({ where: { cid: params.cid }, data: { status: VERIFIED_STATUS } });
+	await tx.pallet.update({ where: { pid: params.palletId }, data: params.palletUpdate });
+	return { palletReleased: await recomputePalletPullPending(tx, params.palletId) };
 }
 
 /** PULL in its own transaction (see `pullContainerTx`). */
-export async function pullContainer(
-  params: { cid: string; palletId: number; palletUpdate: PullPalletUpdate },
-): Promise<{ palletReleased: boolean }> {
-  return prisma.$transaction((tx) => pullContainerTx(tx, params));
+export async function pullContainer(params: {
+	cid: string;
+	palletId: number;
+	palletUpdate: PullPalletUpdate;
+}): Promise<{ palletReleased: boolean }> {
+	return prisma.$transaction((tx) => pullContainerTx(tx, params));
 }
 
 /** Thrown when a container isn't in a cancelable status; carries the current status. */
 function notEligible(status: string): Error {
-  return Object.assign(new Error('NOT_ELIGIBLE'), { status: 409, data: { currentStatus: status } });
+	return Object.assign(new Error('NOT_ELIGIBLE'), { status: 409, data: { currentStatus: status } });
 }
 
 /**
@@ -86,15 +93,21 @@ function notEligible(status: string): Error {
  * @returns whether the pallet was returned to STORED
  */
 export async function cancelContainerTx(
-  tx: Db,
-  cid: string,
-  type: CidTypeCode,
+	tx: Db,
+	cid: string,
+	type: CidTypeCode
 ): Promise<{ palletReleased: boolean }> {
-  const container = await tx.container.findUnique({ where: { cid }, select: { status: true, pid: true } });
-  if (!container) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-  const eligible = type === CID_TYPE.FULL_CASE ? canCancelFullCase(container.status) : canCancelSspMaster(container.status);
-  if (!eligible) throw notEligible(container.status);
+	const container = await tx.container.findUnique({
+		where: { cid },
+		select: { status: true, pid: true },
+	});
+	if (!container) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const eligible =
+		type === CID_TYPE.FULL_CASE
+			? canCancelFullCase(container.status)
+			: canCancelSspMaster(container.status);
+	if (!eligible) throw notEligible(container.status);
 
-  await tx.container.update({ where: { cid }, data: { status: 'CANCELED' } });
-  return { palletReleased: await recomputePalletPullPending(tx, container.pid) };
+	await tx.container.update({ where: { cid }, data: { status: 'CANCELED' } });
+	return { palletReleased: await recomputePalletPullPending(tx, container.pid) };
 }

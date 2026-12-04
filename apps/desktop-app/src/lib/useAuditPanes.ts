@@ -9,13 +9,13 @@ export const AUDIT_PANE_COUNT = 3;
 
 /** What one pane is currently showing. */
 export type AuditPaneState =
-  | { status: 'empty' }
-  | { status: 'loading'; query: AuditQuery }
-  | { status: 'error'; query: AuditQuery; errorCode: string }
-  | { status: 'ready'; query: AuditQuery; result: AuditResult };
+	| { status: 'empty' }
+	| { status: 'loading'; query: AuditQuery }
+	| { status: 'error'; query: AuditQuery; errorCode: string }
+	| { status: 'ready'; query: AuditQuery; result: AuditResult };
 
 const EMPTY_PANES: AuditPaneState[] = Array.from({ length: AUDIT_PANE_COUNT }, () => ({
-  status: 'empty',
+	status: 'empty',
 }));
 
 /**
@@ -30,38 +30,38 @@ const EMPTY_PANES: AuditPaneState[] = Array.from({ length: AUDIT_PANE_COUNT }, (
  * @returns the three pane states and `lookup(paneIndex, query)`
  */
 export function useAuditPanes(): {
-  panes: AuditPaneState[];
-  lookup: (paneIndex: number, query: AuditQuery) => void;
+	panes: AuditPaneState[];
+	lookup: (paneIndex: number, query: AuditQuery) => void;
 } {
-  const { token } = useAuth();
-  const [panes, setPanes] = useState<AuditPaneState[]>(EMPTY_PANES);
-  // Latest request number per pane, to recognise a response that has been superseded.
-  const latestRequest = useRef<number[]>(EMPTY_PANES.map(() => 0));
+	const { token } = useAuth();
+	const [panes, setPanes] = useState<AuditPaneState[]>(EMPTY_PANES);
+	// Latest request number per pane, to recognise a response that has been superseded.
+	const latestRequest = useRef<number[]>(EMPTY_PANES.map(() => 0));
 
-  const lookup = useCallback(
-    (paneIndex: number, query: AuditQuery) => {
-      if (!token) return;
-      const requestNumber = ++latestRequest.current[paneIndex];
+	const lookup = useCallback(
+		(paneIndex: number, query: AuditQuery) => {
+			if (!token) return;
+			const requestNumber = ++latestRequest.current[paneIndex];
 
-      /** Replaces this pane's state, unless a newer lookup has since started in it. */
-      const setPane = (next: AuditPaneState) => {
-        if (latestRequest.current[paneIndex] !== requestNumber) return;
-        setPanes((current) => current.map((pane, i) => (i === paneIndex ? next : pane)));
-      };
+			/** Replaces this pane's state, unless a newer lookup has since started in it. */
+			const setPane = (next: AuditPaneState) => {
+				if (latestRequest.current[paneIndex] !== requestNumber) return;
+				setPanes((current) => current.map((pane, i) => (i === paneIndex ? next : pane)));
+			};
 
-      setPane({ status: 'loading', query });
-      fetchAudit(token, query)
-        .then((result) => setPane({ status: 'ready', query, result }))
-        .catch((err: unknown) =>
-          setPane({
-            status: 'error',
-            query,
-            errorCode: err instanceof Error ? err.message : 'REQUEST_FAILED',
-          })
-        );
-    },
-    [token]
-  );
+			setPane({ status: 'loading', query });
+			fetchAudit(token, query)
+				.then((result) => setPane({ status: 'ready', query, result }))
+				.catch((err: unknown) =>
+					setPane({
+						status: 'error',
+						query,
+						errorCode: err instanceof Error ? err.message : 'REQUEST_FAILED',
+					})
+				);
+		},
+		[token]
+	);
 
-  return { panes, lookup };
+	return { panes, lookup };
 }

@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 interface NavLockContextValue {
-  locked: boolean;
-  setLocked: (locked: boolean) => void;
+	locked: boolean;
+	setLocked: (locked: boolean) => void;
 }
 
 const NavLockContext = createContext<NavLockContextValue | null>(null);
@@ -13,16 +13,14 @@ const NavLockContext = createContext<NavLockContextValue | null>(null);
  * (e.g. an active SDP reservation) without resolving it first.
  */
 export function NavLockProvider({ children }: { children: React.ReactNode }) {
-  const [locked, setLockedState] = useState(false);
+	const [locked, setLockedState] = useState(false);
 
-  /** Updates the shell-wide navigation lock flag. */
-  const setLocked = useCallback((v: boolean) => setLockedState(v), []);
+	/** Updates the shell-wide navigation lock flag. */
+	const setLocked = useCallback((v: boolean) => setLockedState(v), []);
 
-  return (
-    <NavLockContext.Provider value={{ locked, setLocked }}>
-      {children}
-    </NavLockContext.Provider>
-  );
+	return (
+		<NavLockContext.Provider value={{ locked, setLocked }}>{children}</NavLockContext.Provider>
+	);
 }
 
 /**
@@ -30,9 +28,9 @@ export function NavLockProvider({ children }: { children: React.ReactNode }) {
  * Must be called inside a NavLockProvider; throws if used outside.
  */
 export function useNavLockContext(): NavLockContextValue {
-  const ctx = useContext(NavLockContext);
-  if (!ctx) throw new Error('useNavLockContext must be used inside NavLockProvider');
-  return ctx;
+	const ctx = useContext(NavLockContext);
+	if (!ctx) throw new Error('useNavLockContext must be used inside NavLockProvider');
+	return ctx;
 }
 
 /**
@@ -43,14 +41,14 @@ export function useNavLockContext(): NavLockContextValue {
  * @param locked - True while this screen should block Back/Home/Jump/Logout
  */
 export function useNavLock(locked: boolean) {
-  const { setLocked } = useNavLockContext();
+	const { setLocked } = useNavLockContext();
 
-  useEffect(() => {
-    setLocked(locked);
-  }, [locked, setLocked]);
+	useEffect(() => {
+		setLocked(locked);
+	}, [locked, setLocked]);
 
-  useEffect(() => {
-    return () => setLocked(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+	useEffect(() => {
+		return () => setLocked(false);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 }

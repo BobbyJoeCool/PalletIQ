@@ -1,7 +1,7 @@
 name: Bug Report
 description: Something in PalletIQ is broken — it does the wrong thing.
-title: "[Bug]: "
-labels: ["bug"]
+title: '[Bug]: '
+labels: ['bug']
 body:
   - type: markdown
     attributes:
@@ -42,7 +42,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      placeholder: "Local dev | Production — browser/device if relevant"
+      placeholder: 'Local dev | Production — browser/device if relevant'
 
   - type: input
     id: logged-in-as

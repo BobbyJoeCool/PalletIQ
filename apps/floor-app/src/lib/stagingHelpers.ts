@@ -13,13 +13,13 @@ import type { StackState } from '../context/StagingContext';
  * its `useStaging` hook — a plain function export there breaks Fast Refresh.
  */
 export function effectiveStack(
-  stack: StackState,
-  master: { aisle: string; storageCode: string; size: string; zone: string },
+	stack: StackState,
+	master: { aisle: string; storageCode: string; size: string; zone: string }
 ): { aisle: string; storageCode: string; size: string; zone: string } {
-  return {
-    aisle: stack.aisleOverride ? stack.aisle : master.aisle,
-    storageCode: stack.storageCodeOverride ? stack.storageCode : master.storageCode,
-    size: stack.sizeOverride ? stack.size : master.size,
-    zone: stack.zoneOverride ? stack.zone : master.zone,
-  };
+	return {
+		aisle: stack.aisleOverride ? stack.aisle : master.aisle,
+		storageCode: stack.storageCodeOverride ? stack.storageCode : master.storageCode,
+		size: stack.sizeOverride ? stack.size : master.size,
+		zone: stack.zoneOverride ? stack.zone : master.zone,
+	};
 }

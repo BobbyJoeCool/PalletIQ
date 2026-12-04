@@ -14,27 +14,27 @@ import { useNumpadField } from '../lib/useNumpadField';
 import { groupBreakdownByStorageCode } from '../lib/zoneSummary';
 
 interface Breakdown {
-  storageCode: string;
-  size: string;
-  empty: number;
-  staged: number;
+	storageCode: string;
+	size: string;
+	empty: number;
+	staged: number;
 }
 
 interface ZoneSummaryEntry {
-  zone: number;
-  breakdown: Breakdown[];
+	zone: number;
+	breakdown: Breakdown[];
 }
 
 interface EmptyByZoneResult {
-  aisle: number;
-  levels: GridLevel[];
-  zoneSummary: ZoneSummaryEntry[];
-  zoneBinRanges: ZoneBinRange[];
+	aisle: number;
+	levels: GridLevel[];
+	zoneSummary: ZoneSummaryEntry[];
+	zoneBinRanges: ZoneBinRange[];
 }
 
 interface NavState {
-  aisle?: number;
-  storageCode?: string;
+	aisle?: number;
+	storageCode?: string;
 }
 
 /**
@@ -48,194 +48,213 @@ interface NavState {
  * See DevNotes/Screen-Specs/ELZ.md.
  */
 export function ELZPage() {
-  const { token } = useAuth();
-  const { setMessage, clearMessage } = useMessageBar();
-  const { hidePanel } = useNumpad();
-  const navigate = useNavigate();
-  const routerLocation = useLocation();
-  const prefill = (routerLocation.state as NavState | null) ?? null;
+	const { token } = useAuth();
+	const { setMessage, clearMessage } = useMessageBar();
+	const { hidePanel } = useNumpad();
+	const navigate = useNavigate();
+	const routerLocation = useLocation();
+	const prefill = (routerLocation.state as NavState | null) ?? null;
 
-  // padOnSubmit: typing "5" and hitting OK is accepted as "005" (see LocationEntryFields).
-  const aisleField = useNumpadField('numpad', 3, true);
-  const storageCodeRef = useRef<CodePickerFieldHandle>(null);
-  // Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
-  // ELZContext.tsx's own doc comment. Router-state prefill (below) still wins over the
-  // persisted value on a fresh navigation with explicit state attached.
-  const { aisle, setAisle, storageCode, setStorageCode } = useELZ();
-  const [result, setResult] = useState<EmptyByZoneResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [notFound, setNotFound] = useState(false);
+	// padOnSubmit: typing "5" and hitting OK is accepted as "005" (see LocationEntryFields).
+	const aisleField = useNumpadField('numpad', 3, true);
+	const storageCodeRef = useRef<CodePickerFieldHandle>(null);
+	// Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
+	// ELZContext.tsx's own doc comment. Router-state prefill (below) still wins over the
+	// persisted value on a fresh navigation with explicit state attached.
+	const { aisle, setAisle, storageCode, setStorageCode } = useELZ();
+	const [result, setResult] = useState<EmptyByZoneResult | null>(null);
+	const [loading, setLoading] = useState(false);
+	const [notFound, setNotFound] = useState(false);
 
-  // StorageCodeField now owns its own aisle-narrowing (popup only) and full-list validity
-  // check internally (Feature 10) — passing `aisle` below is all that's needed; the field
-  // no longer needs the screen to pre-compute a narrowed options list. `isInvalidStorageCode`
-  // is still tracked here because it also gates the message bar and the fetch's own
-  // `storageCode` query param below, not just the field's own wash — sourced from the
-  // field's reactive `onValidityChange` instead of the screen re-deriving it.
-  const [isInvalidStorageCode, setIsInvalidStorageCode] = useState(false);
+	// StorageCodeField now owns its own aisle-narrowing (popup only) and full-list validity
+	// check internally (Feature 10) — passing `aisle` below is all that's needed; the field
+	// no longer needs the screen to pre-compute a narrowed options list. `isInvalidStorageCode`
+	// is still tracked here because it also gates the message bar and the fetch's own
+	// `storageCode` query param below, not just the field's own wash — sourced from the
+	// field's reactive `onValidityChange` instead of the screen re-deriving it.
+	const [isInvalidStorageCode, setIsInvalidStorageCode] = useState(false);
 
-  // Pre-populate the Aisle field display from router state (ELA "View Zone Map" / STG) on
-  // mount — Storage Code's pre-population is handled by StorageCodeField's own value-sync
-  // effect. Explicit router-state prefill wins over whatever ELZContext persisted from a
-  // prior visit (v1.7.0) — a caller navigating here with a specific aisle in mind should
-  // always land on that aisle, not whatever was last viewed.
-  useEffect(() => {
-    if (prefill?.aisle != null) {
-      aisleField.set(String(prefill.aisle));
-      setAisle(prefill.aisle);
-    }
-    if (prefill?.storageCode != null) setStorageCode(prefill.storageCode);
-    // Field setters are stable across the lifetime of the hook — only run once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+	// Pre-populate the Aisle field display from router state (ELA "View Zone Map" / STG) on
+	// mount — Storage Code's pre-population is handled by StorageCodeField's own value-sync
+	// effect. Explicit router-state prefill wins over whatever ELZContext persisted from a
+	// prior visit (v1.7.0) — a caller navigating here with a specific aisle in mind should
+	// always land on that aisle, not whatever was last viewed.
+	useEffect(() => {
+		if (prefill?.aisle != null) {
+			aisleField.set(String(prefill.aisle));
+			setAisle(prefill.aisle);
+		}
+		if (prefill?.storageCode != null) setStorageCode(prefill.storageCode);
+		// Field setters are stable across the lifetime of the hook — only run once on mount.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
-  /** Registers the Aisle field's numpad handler; on confirm, parses the value and dismisses the panel. */
-  const focusAisleField = useCallback(() => {
-    aisleField.focus((v) => {
-      const trimmed = v.trim();
-      const n = parseInt(trimmed, 10);
-      aisleField.set(trimmed);
-      setAisle(isNaN(n) ? null : n);
-      hidePanel();
-    });
-  }, [aisleField, hidePanel, setAisle]);
+	/** Registers the Aisle field's numpad handler; on confirm, parses the value and dismisses the panel. */
+	const focusAisleField = useCallback(() => {
+		aisleField.focus((v) => {
+			const trimmed = v.trim();
+			const n = parseInt(trimmed, 10);
+			aisleField.set(trimmed);
+			setAisle(isNaN(n) ? null : n);
+			hidePanel();
+		});
+	}, [aisleField, hidePanel, setAisle]);
 
+	// Query trigger: grid loads from Aisle alone (issue #60 — Storage Code is no longer
+	// required); re-runs on either field's change. When Storage Code is present the zone
+	// summary narrows to it, same as before — the grid itself is never filtered by it.
+	// (aisle/storageCode only ever move from empty to a submitted value — see focusAisleField
+	// and focusStorageField — so there's no complete-to-incomplete transition to reset here.)
+	useEffect(() => {
+		if (aisle == null) return;
+		if (isInvalidStorageCode) {
+			setMessage({ type: 'error', text: `Invalid Storage Code — ${storageCode}` });
+		} else {
+			// Clears any stale message from a prior attempt (e.g. a previous "Invalid Aisle")
+			// before this run's own fetch settles — issue #95. Not cleared in the
+			// isInvalidStorageCode branch above: that message should keep showing through a
+			// successful (Aisle-only) grid load, since Storage Code really is still invalid.
+			clearMessage();
+		}
+		let cancelled = false;
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- standard data-fetch-on-filter-change effect
+		setLoading(true);
+		setNotFound(false);
+		const params = new URLSearchParams({ aisle: String(aisle) });
+		// An invalid Storage Code is surfaced via the message bar above rather than sent as a
+		// filter — the grid still loads (Aisle alone gates it), just without narrowing by a
+		// code that doesn't exist.
+		if (storageCode && !isInvalidStorageCode) params.set('storageCode', storageCode);
+		apiFetch<EmptyByZoneResult>(`/api/locations/empty-by-zone?${params.toString()}`, token!)
+			.then((data) => {
+				if (!cancelled) setResult(data);
+			})
+			.catch((err) => {
+				if (cancelled) return;
+				if (err instanceof Error && err.message === 'NOT_FOUND') {
+					setResult(null);
+					setNotFound(true);
+					setMessage({ type: 'error', text: `Invalid Aisle — ${aisle}` });
+				} else {
+					setResult(null);
+					setMessage({
+						type: 'error',
+						text: `Lookup failed — ${err instanceof Error ? err.message : 'please try again'}`,
+					});
+				}
+			})
+			.finally(() => {
+				if (!cancelled) setLoading(false);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [aisle, storageCode, isInvalidStorageCode, token, setMessage, clearMessage]);
 
-  // Query trigger: grid loads from Aisle alone (issue #60 — Storage Code is no longer
-  // required); re-runs on either field's change. When Storage Code is present the zone
-  // summary narrows to it, same as before — the grid itself is never filtered by it.
-  // (aisle/storageCode only ever move from empty to a submitted value — see focusAisleField
-  // and focusStorageField — so there's no complete-to-incomplete transition to reset here.)
-  useEffect(() => {
-    if (aisle == null) return;
-    if (isInvalidStorageCode) {
-      setMessage({ type: 'error', text: `Invalid Storage Code — ${storageCode}` });
-    } else {
-      // Clears any stale message from a prior attempt (e.g. a previous "Invalid Aisle")
-      // before this run's own fetch settles — issue #95. Not cleared in the
-      // isInvalidStorageCode branch above: that message should keep showing through a
-      // successful (Aisle-only) grid load, since Storage Code really is still invalid.
-      clearMessage();
-    }
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard data-fetch-on-filter-change effect
-    setLoading(true);
-    setNotFound(false);
-    const params = new URLSearchParams({ aisle: String(aisle) });
-    // An invalid Storage Code is surfaced via the message bar above rather than sent as a
-    // filter — the grid still loads (Aisle alone gates it), just without narrowing by a
-    // code that doesn't exist.
-    if (storageCode && !isInvalidStorageCode) params.set('storageCode', storageCode);
-    apiFetch<EmptyByZoneResult>(
-      `/api/locations/empty-by-zone?${params.toString()}`,
-      token!,
-    )
-      .then((data) => { if (!cancelled) setResult(data); })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof Error && err.message === 'NOT_FOUND') {
-          setResult(null);
-          setNotFound(true);
-          setMessage({ type: 'error', text: `Invalid Aisle — ${aisle}` });
-        } else {
-          setResult(null);
-          setMessage({ type: 'error', text: `Lookup failed — ${err instanceof Error ? err.message : 'please try again'}` });
-        }
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [aisle, storageCode, isInvalidStorageCode, token, setMessage, clearMessage]);
+	/** Navigates to STG, pre-populated with the currently queried aisle and Storage Code. */
+	function stageAisle() {
+		if (aisle == null) return;
+		navigate('/stage', { state: { aisle, storageCode } });
+	}
 
-  /** Navigates to STG, pre-populated with the currently queried aisle and Storage Code. */
-  function stageAisle() {
-    if (aisle == null) return;
-    navigate('/stage', { state: { aisle, storageCode } });
-  }
+	return (
+		<div className="absolute inset-0 flex flex-col p-6 gap-4 select-none">
+			{/* Top bar */}
+			<div className="flex items-end gap-4 shrink-0">
+				<NumpadFieldBox
+					label="Aisle"
+					value={aisleField.value}
+					onFocus={focusAisleField}
+					active={aisleField.isActive}
+					invalid={notFound}
+					width="w-[160px]"
+					boxClass="h-[64px] px-5 rounded-[12px]"
+					valueClass="text-[26px] font-medium"
+					caretClass="w-[2px] h-[28px]"
+				/>
+				<StorageCodeField
+					ref={storageCodeRef}
+					value={storageCode}
+					onChange={setStorageCode}
+					aisle={aisle}
+					closeOnAutoSubmit
+					onValidityChange={setIsInvalidStorageCode}
+				/>
+			</div>
 
-  return (
-    <div className="absolute inset-0 flex flex-col p-6 gap-4 select-none">
-      {/* Top bar */}
-      <div className="flex items-end gap-4 shrink-0">
-        <NumpadFieldBox
-          label="Aisle"
-          value={aisleField.value}
-          onFocus={focusAisleField}
-          active={aisleField.isActive}
-          invalid={notFound}
-          width="w-[160px]"
-          boxClass="h-[64px] px-5 rounded-[12px]"
-          valueClass="text-[26px] font-medium"
-          caretClass="w-[2px] h-[28px]"
-        />
-        <StorageCodeField ref={storageCodeRef} value={storageCode} onChange={setStorageCode} aisle={aisle} closeOnAutoSubmit onValidityChange={setIsInvalidStorageCode} />
-      </div>
+			{/* Main area: grid + zone summary */}
+			<div className="flex-1 flex gap-5 overflow-hidden">
+				<div className="flex-1 overflow-hidden">
+					{aisle == null ? (
+						<div className="w-full h-full flex items-center justify-center">
+							<p className="font-ui text-[18px] text-[#555]">Enter an Aisle to view the zone map</p>
+						</div>
+					) : loading ? (
+						<div className="w-full h-full flex items-center justify-center">
+							<p className="font-ui text-[18px] text-[#9A9A9A] animate-pulse">Loading…</p>
+						</div>
+					) : notFound || !result ? (
+						<div className="w-full h-full flex items-center justify-center">
+							<p className="font-ui text-[18px] text-[#555]">
+								No locations found for Aisle {aisle}
+								{storageCode ? ` — ${storageCode}` : ''}
+							</p>
+						</div>
+					) : (
+						<AisleGrid levels={result.levels} zoneBinRanges={result.zoneBinRanges} />
+					)}
+				</div>
 
-      {/* Main area: grid + zone summary */}
-      <div className="flex-1 flex gap-5 overflow-hidden">
-        <div className="flex-1 overflow-hidden">
-          {aisle == null ? (
-            <div className="w-full h-full flex items-center justify-center">
-              <p className="font-ui text-[18px] text-[#555]">
-                Enter an Aisle to view the zone map
-              </p>
-            </div>
-          ) : loading ? (
-            <div className="w-full h-full flex items-center justify-center">
-              <p className="font-ui text-[18px] text-[#9A9A9A] animate-pulse">Loading…</p>
-            </div>
-          ) : notFound || !result ? (
-            <div className="w-full h-full flex items-center justify-center">
-              <p className="font-ui text-[18px] text-[#555]">
-                No locations found for Aisle {aisle}{storageCode ? ` — ${storageCode}` : ''}
-              </p>
-            </div>
-          ) : (
-            <AisleGrid levels={result.levels} zoneBinRanges={result.zoneBinRanges} />
-          )}
-        </div>
-
-        {/* Per-zone summary panel */}
-        <div className="w-[360px] shrink-0 flex flex-col border border-[#2A2A2A] rounded-[12px] overflow-hidden">
-          <div className="px-5 py-3 border-b border-[#2A2A2A] bg-[#111111] shrink-0">
-            <span className="font-ui text-[14px] font-semibold text-[#9A9A9A] uppercase tracking-wider">
-              Zone Summary
-            </span>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            {!result || result.zoneSummary.length === 0 ? (
-              <p className="px-5 py-4 font-ui text-[15px] text-[#555]">No data</p>
-            ) : (
-              result.zoneSummary.map((z) => (
-                <div key={z.zone} className="px-5 py-3 border-b border-[#1A1A1A]">
-                  <span className="font-ui text-[15px] font-semibold text-white">Zone {z.zone}</span>
-                  {/* Color-coded badges (v1.6.6, matching STG's own Zone Summary) — larger
+				{/* Per-zone summary panel */}
+				<div className="w-[360px] shrink-0 flex flex-col border border-[#2A2A2A] rounded-[12px] overflow-hidden">
+					<div className="px-5 py-3 border-b border-[#2A2A2A] bg-[#111111] shrink-0">
+						<span className="font-ui text-[14px] font-semibold text-[#9A9A9A] uppercase tracking-wider">
+							Zone Summary
+						</span>
+					</div>
+					<div className="flex-1 overflow-y-auto">
+						{!result || result.zoneSummary.length === 0 ? (
+							<p className="px-5 py-4 font-ui text-[15px] text-[#555]">No data</p>
+						) : (
+							result.zoneSummary.map((z) => (
+								<div key={z.zone} className="px-5 py-3 border-b border-[#1A1A1A]">
+									<span className="font-ui text-[15px] font-semibold text-white">
+										Zone {z.zone}
+									</span>
+									{/* Color-coded badges (v1.6.6, matching STG's own Zone Summary) — larger
                       here than STG's compact version, this panel's own full width.
                       2026-07-28: one column per Storage Code, each column's own badges
                       sorted largest Size first (top) down to smallest (bottom), instead
                       of a flat wrapped list — see groupBreakdownByStorageCode. */}
-                  <div className="flex gap-3 mt-2">
-                    {groupBreakdownByStorageCode(z.breakdown).map((col) => (
-                      <div key={col.storageCode} className="flex flex-col gap-1.5">
-                        {col.entries.map((b) => (
-                          <ZoneCodeBadge key={`${b.storageCode}-${b.size}`} storageCode={b.storageCode} size={b.size} empty={b.empty} staged={b.staged} />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={stageAisle}
-            disabled={aisle == null}
-            className="h-[64px] font-ui text-[18px] font-semibold bg-[#003366] hover:bg-[#004488] text-white disabled:opacity-40 transition-colors shrink-0"
-          >
-            Stage Aisle
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+									<div className="flex gap-3 mt-2">
+										{groupBreakdownByStorageCode(z.breakdown).map((col) => (
+											<div key={col.storageCode} className="flex flex-col gap-1.5">
+												{col.entries.map((b) => (
+													<ZoneCodeBadge
+														key={`${b.storageCode}-${b.size}`}
+														storageCode={b.storageCode}
+														size={b.size}
+														empty={b.empty}
+														staged={b.staged}
+													/>
+												))}
+											</div>
+										))}
+									</div>
+								</div>
+							))
+						)}
+					</div>
+					<button
+						type="button"
+						onClick={stageAisle}
+						disabled={aisle == null}
+						className="h-[64px] font-ui text-[18px] font-semibold bg-[#003366] hover:bg-[#004488] text-white disabled:opacity-40 transition-colors shrink-0"
+					>
+						Stage Aisle
+					</button>
+				</div>
+			</div>
+		</div>
+	);
 }

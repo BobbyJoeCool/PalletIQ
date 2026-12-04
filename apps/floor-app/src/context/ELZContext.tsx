@@ -1,10 +1,10 @@
 import { createContext, useContext, useState } from 'react';
 
 interface ELZContextValue {
-  aisle: number | null;
-  setAisle: (a: number | null) => void;
-  storageCode: string;
-  setStorageCode: (v: string) => void;
+	aisle: number | null;
+	setAisle: (a: number | null) => void;
+	storageCode: string;
+	setStorageCode: (v: string) => void;
 }
 
 const ELZContext = createContext<ELZContextValue | null>(null);
@@ -23,18 +23,18 @@ const ELZContext = createContext<ELZContextValue | null>(null);
  * token is cleared.
  */
 export function ELZProvider({ children }: { children: React.ReactNode }) {
-  const [aisle, setAisle] = useState<number | null>(null);
-  const [storageCode, setStorageCode] = useState('');
-  return (
-    <ELZContext.Provider value={{ aisle, setAisle, storageCode, setStorageCode }}>
-      {children}
-    </ELZContext.Provider>
-  );
+	const [aisle, setAisle] = useState<number | null>(null);
+	const [storageCode, setStorageCode] = useState('');
+	return (
+		<ELZContext.Provider value={{ aisle, setAisle, storageCode, setStorageCode }}>
+			{children}
+		</ELZContext.Provider>
+	);
 }
 
 /** Hook that returns the current ELZ context: the Aisle/Storage Code filter. Must be called inside an ELZProvider; throws if used outside. */
 export function useELZ(): ELZContextValue {
-  const ctx = useContext(ELZContext);
-  if (!ctx) throw new Error('useELZ must be used inside ELZProvider');
-  return ctx;
+	const ctx = useContext(ELZContext);
+	if (!ctx) throw new Error('useELZ must be used inside ELZProvider');
+	return ctx;
 }

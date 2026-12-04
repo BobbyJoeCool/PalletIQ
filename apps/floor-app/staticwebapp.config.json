@@ -1,13 +1,13 @@
 {
-  "routes": [
-    {
-      "route": "/api/*",
-      "methods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
-      "allowedRoles": ["anonymous"]
-    }
-  ],
-  "navigationFallback": {
-    "rewrite": "/index.html",
-    "exclude": ["/api/*", "/*.{css,js,ico,png,jpg,gif,svg,woff,woff2,mp3}"]
-  }
+	"routes": [
+		{
+			"route": "/api/*",
+			"methods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
+			"allowedRoles": ["anonymous"]
+		}
+	],
+	"navigationFallback": {
+		"rewrite": "/index.html",
+		"exclude": ["/api/*", "/*.{css,js,ico,png,jpg,gif,svg,woff,woff2,mp3}"]
+	}
 }

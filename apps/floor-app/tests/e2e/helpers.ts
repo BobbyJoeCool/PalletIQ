@@ -5,8 +5,8 @@ import type { Page } from '@playwright/test';
  * See api/prisma/seed.ts.
  */
 export const USERS = {
-  worker: { zNumber: '002p21', pin: '1234', firstName: 'Tyler', role: 'WORKER' },
-  im: { zNumber: '002p22', pin: '1234', firstName: 'Sarah', role: 'IM' },
+	worker: { zNumber: '002p21', pin: '1234', firstName: 'Tyler', role: 'WORKER' },
+	im: { zNumber: '002p22', pin: '1234', firstName: 'Sarah', role: 'IM' },
 } as const;
 
 /**
@@ -29,14 +29,14 @@ export const USERS = {
  * lands after the panel actually exists but the stale page-wide scope is still in use.
  */
 export async function tapKeys(page: Page, keys: string) {
-  const panel = page.locator('[data-testid="numpad-panel"], [data-testid="keyboard-panel"]');
-  for (const ch of keys) {
-    const scope = (await panel.count()) > 0 ? panel : page;
-    // exact: true matches case-sensitively — zNumbers are typed lowercase (e.g. "002p21")
-    // but ZnumPad's letter keys render uppercase ("P"/"N"/"X"), so the button name lookup
-    // must be uppercased even though the value passed to onChange stays lowercase.
-    await scope.getByRole('button', { name: ch.toUpperCase(), exact: true }).click();
-  }
+	const panel = page.locator('[data-testid="numpad-panel"], [data-testid="keyboard-panel"]');
+	for (const ch of keys) {
+		const scope = (await panel.count()) > 0 ? panel : page;
+		// exact: true matches case-sensitively — zNumbers are typed lowercase (e.g. "002p21")
+		// but ZnumPad's letter keys render uppercase ("P"/"N"/"X"), so the button name lookup
+		// must be uppercased even though the value passed to onChange stays lowercase.
+		await scope.getByRole('button', { name: ch.toUpperCase(), exact: true }).click();
+	}
 }
 
 /**
@@ -45,10 +45,10 @@ export async function tapKeys(page: Page, keys: string) {
  * once the session is established.
  */
 export async function loginManually(page: Page, zNumber: string, pin: string) {
-  await page.goto('/login');
-  await tapKeys(page, zNumber);
-  await page.getByRole('button', { name: 'OK', exact: true }).click();
-  await tapKeys(page, pin);
+	await page.goto('/login');
+	await tapKeys(page, zNumber);
+	await page.getByRole('button', { name: 'OK', exact: true }).click();
+	await tapKeys(page, pin);
 }
 
 /**
@@ -60,8 +60,8 @@ export async function loginManually(page: Page, zNumber: string, pin: string) {
  * the unauthenticated Login screen, which has no scanner listener mounted.
  */
 export async function hardwareScan(page: Page, value: string) {
-  await page.keyboard.type(value, { delay: 0 });
-  await page.keyboard.press('Enter');
+	await page.keyboard.type(value, { delay: 0 });
+	await page.keyboard.press('Enter');
 }
 
 /**
@@ -71,11 +71,11 @@ export async function hardwareScan(page: Page, value: string) {
  * See src/components/shell/MessageBar.tsx's STATE_STYLES.
  */
 export async function messageBarTone(page: Page): Promise<'info' | 'warning' | 'unknown'> {
-  const dot = page.locator('span.w-3.h-3.rounded-full').first();
-  const cls = (await dot.getAttribute('class')) ?? '';
-  if (cls.includes('4D9FFF')) return 'info';
-  if (cls.includes('F0A500')) return 'warning';
-  return 'unknown';
+	const dot = page.locator('span.w-3.h-3.rounded-full').first();
+	const cls = (await dot.getAttribute('class')) ?? '';
+	if (cls.includes('4D9FFF')) return 'info';
+	if (cls.includes('F0A500')) return 'warning';
+	return 'unknown';
 }
 
 /**
@@ -85,8 +85,8 @@ export async function messageBarTone(page: Page): Promise<'info' | 'warning' | '
  * Size", not "Size" — check the component's own aria-label before assuming the default).
  */
 export async function pickCode(page: Page, fieldAriaLabel: string, code: string) {
-  await page.getByRole('button', { name: `${fieldAriaLabel} options`, exact: true }).click();
-  await page.getByRole('button', { name: new RegExp(`^${code} —`) }).click();
+	await page.getByRole('button', { name: `${fieldAriaLabel} options`, exact: true }).click();
+	await page.getByRole('button', { name: new RegExp(`^${code} —`) }).click();
 }
 
 /**
@@ -95,19 +95,19 @@ export async function pickCode(page: Page, fieldAriaLabel: string, code: string)
  * a value is delivered and the panel would cover a control the test taps next.
  */
 export async function dismissPanel(page: Page) {
-  if (await page.getByTestId('numpad-panel').isVisible()) {
-    await page.getByRole('button', { name: /Keypad/ }).click();
-  } else if (await page.getByTestId('keyboard-panel').isVisible()) {
-    await page.getByRole('button', { name: /Keyboard/ }).click();
-  }
+	if (await page.getByTestId('numpad-panel').isVisible()) {
+		await page.getByRole('button', { name: /Keypad/ }).click();
+	} else if (await page.getByTestId('keyboard-panel').isVisible()) {
+		await page.getByRole('button', { name: /Keyboard/ }).click();
+	}
 }
 
 /** Picks PIP's Pull Function from its dropdown (a no-op if already selected). */
 export async function selectPullFunction(page: Page, desc: string) {
-  const trigger = page.locator('div.relative.inline-flex').getByRole('button').first();
-  if ((await trigger.innerText()).includes(desc)) return;
-  await trigger.click();
-  await page.locator('div.absolute.z-50').getByRole('button', { name: desc }).click();
+	const trigger = page.locator('div.relative.inline-flex').getByRole('button').first();
+	if ((await trigger.innerText()).includes(desc)) return;
+	await trigger.click();
+	await page.locator('div.absolute.z-50').getByRole('button', { name: desc }).click();
 }
 
 /**
@@ -116,5 +116,5 @@ export async function selectPullFunction(page: Page, desc: string) {
  * it sits under.
  */
 export function fieldBox(page: Page, label: string) {
-  return page.getByText(label, { exact: true }).locator('xpath=..').getByRole('button').first();
+	return page.getByText(label, { exact: true }).locator('xpath=..').getByRole('button').first();
 }

@@ -72,201 +72,207 @@ import { pulled } from '../lib/activityEvents.js';
  *   409 WRONG_PULL_FUNCTION if the container's pull function does not match the submitted function
  */
 async function verifyPull(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  const auth = await requireAuth(req);
+	const auth = await requireAuth(req);
 
-  const body = await req.json() as {
-    containerId: string;
-    pullFunction: string;
-    palletId?: number | string;
-    upc?: string;
-    location?: string;
-    wasScanned?: boolean;
-    confirmLevelMismatch?: boolean;
-  };
+	const body = (await req.json()) as {
+		containerId: string;
+		pullFunction: string;
+		palletId?: number | string;
+		upc?: string;
+		location?: string;
+		wasScanned?: boolean;
+		confirmLevelMismatch?: boolean;
+	};
 
-  if (!body.containerId) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  if (!body.pullFunction) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  if (!body.palletId && !body.upc && !body.location) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	if (!body.containerId) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	if (!body.pullFunction) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	if (!body.palletId && !body.upc && !body.location) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  const container = await prisma.container.findUnique({
-    where: { cid: body.containerId },
-    include: {
-      pallet: {
-        include: {
-          location: { select: { aisle: true, bin: true, level: true } },
-        },
-      },
-    },
-  });
+	const container = await prisma.container.findUnique({
+		where: { cid: body.containerId },
+		include: {
+			pallet: {
+				include: {
+					location: { select: { aisle: true, bin: true, level: true } },
+				},
+			},
+		},
+	});
 
-  if (!container || container.status !== 'PRINTED') {
-    throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-  }
+	if (!container || container.status !== 'PRINTED') {
+		throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	}
 
-  if (container.pullFunction !== body.pullFunction) {
-    throw Object.assign(new Error('WRONG_PULL_FUNCTION'), { status: 409 });
-  }
+	if (container.pullFunction !== body.pullFunction) {
+		throw Object.assign(new Error('WRONG_PULL_FUNCTION'), { status: 409 });
+	}
 
-  const pallet = container.pallet;
+	const pallet = container.pallet;
 
-  // The level the worker attested to when resubmitting past a LEVEL_MISMATCH (issue
-  // #72) — the frontend's correction popup replaces the originally-scanned (wrong)
-  // level with whatever the worker typed before resubmitting, so the location's level
-  // digits at that point are already the corrected value, not the original mismatch.
-  // Recorded in the activity log for a paper trail; never validated against
-  // pallet.location.level — accepted as the worker's attestation, per issue #72's
-  // explicit scoping. Declared here (not inside the location block below) so it's
-  // still in scope for the writeLog call further down.
-  let confirmedLevel: number | null = null;
+	// The level the worker attested to when resubmitting past a LEVEL_MISMATCH (issue
+	// #72) — the frontend's correction popup replaces the originally-scanned (wrong)
+	// level with whatever the worker typed before resubmitting, so the location's level
+	// digits at that point are already the corrected value, not the original mismatch.
+	// Recorded in the activity log for a paper trail; never validated against
+	// pallet.location.level — accepted as the worker's attestation, per issue #72's
+	// explicit scoping. Declared here (not inside the location block below) so it's
+	// still in scope for the writeLog call further down.
+	let confirmedLevel: number | null = null;
 
-  // ── Pallet ID path ──────────────────────────────────────────────────────────
-  if (body.palletId != null) {
-    const submittedPid = coercePalletId(body.palletId);
+	// ── Pallet ID path ──────────────────────────────────────────────────────────
+	if (body.palletId != null) {
+		const submittedPid = coercePalletId(body.palletId);
 
-    if (submittedPid !== pallet.pid) {
-      throw Object.assign(new Error('PALLET_MISMATCH'), { status: 400 });
-    }
-  }
+		if (submittedPid !== pallet.pid) {
+			throw Object.assign(new Error('PALLET_MISMATCH'), { status: 400 });
+		}
+	}
 
-  // ── UPC path ────────────────────────────────────────────────────────────────
-  if (body.upc != null) {
-    const upc = body.upc.trim();
+	// ── UPC path ────────────────────────────────────────────────────────────────
+	if (body.upc != null) {
+		const upc = body.upc.trim();
 
-    const itemByUpc = await prisma.item.findUnique({
-      where: { upc },
-      select: { dept: true, class: true, item: true },
-    });
-    const upcMatch =
-      itemByUpc &&
-      itemByUpc.dept === pallet.dept &&
-      itemByUpc.class === pallet.class &&
-      itemByUpc.item === pallet.item;
+		const itemByUpc = await prisma.item.findUnique({
+			where: { upc },
+			select: { dept: true, class: true, item: true },
+		});
+		const upcMatch =
+			itemByUpc &&
+			itemByUpc.dept === pallet.dept &&
+			itemByUpc.class === pallet.class &&
+			itemByUpc.item === pallet.item;
 
-    if (!upcMatch) {
-      throw Object.assign(new Error('ALTERNATE_MISMATCH'), { status: 400 });
-    }
-  }
+		if (!upcMatch) {
+			throw Object.assign(new Error('ALTERNATE_MISMATCH'), { status: 400 });
+		}
+	}
 
-  // ── Location path ───────────────────────────────────────────────────────────
-  if (body.location != null) {
-    const loc = body.location.trim();
+	// ── Location path ───────────────────────────────────────────────────────────
+	if (body.location != null) {
+		const loc = body.location.trim();
 
-    let locationMatch = false;
-    let levelMismatch: { scannedLevel: number; actualLevel: number } | null = null;
+		let locationMatch = false;
+		let levelMismatch: { scannedLevel: number; actualLevel: number } | null = null;
 
-    if (pallet.locationAisle != null) {
-      const parsed = parseFullLocationBarcode(loc);
-      const aisleBinMatch =
-        parsed !== null &&
-        parsed.aisle === pallet.locationAisle &&
-        parsed.bin === pallet.locationBin;
+		if (pallet.locationAisle != null) {
+			const parsed = parseFullLocationBarcode(loc);
+			const aisleBinMatch =
+				parsed !== null &&
+				parsed.aisle === pallet.locationAisle &&
+				parsed.bin === pallet.locationBin;
 
-      if (aisleBinMatch) {
-        const levelMatches = pallet.location?.level != null && parsed!.level === pallet.location.level;
+			if (aisleBinMatch) {
+				const levelMatches =
+					pallet.location?.level != null && parsed!.level === pallet.location.level;
 
-        if (body.wasScanned === true && body.pullFunction === 'CF') {
-          // Scanned Carton Floor: aisle+bin is sufficient, level not checked.
-          locationMatch = true;
-        } else if (body.wasScanned === true && body.pullFunction === 'FP') {
-          // Scanned Full Pallet: a level-only mismatch prompts for a worker-attested
-          // correction instead of an outright reject (see docstring).
-          if (levelMatches) {
-            locationMatch = true;
-          } else if (body.confirmLevelMismatch === true) {
-            locationMatch = true;
-            confirmedLevel = parsed!.level;
-          } else if (pallet.location?.level != null) {
-            levelMismatch = { scannedLevel: parsed!.level, actualLevel: pallet.location.level };
-          }
-        } else {
-          // Scanned CA, or any hand-entered location (CA/FP typed by the worker; CF's
-          // Aisle+Level are pre-filled correct and locked in the UI, so this trivially
-          // reduces to a Bin check for CF — see PIP's LocationEntryFields lockedAisle/
-          // lockedLevel props): full match required, no recovery popup.
-          locationMatch = levelMatches;
-        }
-      }
-    }
+				if (body.wasScanned === true && body.pullFunction === 'CF') {
+					// Scanned Carton Floor: aisle+bin is sufficient, level not checked.
+					locationMatch = true;
+				} else if (body.wasScanned === true && body.pullFunction === 'FP') {
+					// Scanned Full Pallet: a level-only mismatch prompts for a worker-attested
+					// correction instead of an outright reject (see docstring).
+					if (levelMatches) {
+						locationMatch = true;
+					} else if (body.confirmLevelMismatch === true) {
+						locationMatch = true;
+						confirmedLevel = parsed!.level;
+					} else if (pallet.location?.level != null) {
+						levelMismatch = { scannedLevel: parsed!.level, actualLevel: pallet.location.level };
+					}
+				} else {
+					// Scanned CA, or any hand-entered location (CA/FP typed by the worker; CF's
+					// Aisle+Level are pre-filled correct and locked in the UI, so this trivially
+					// reduces to a Bin check for CF — see PIP's LocationEntryFields lockedAisle/
+					// lockedLevel props): full match required, no recovery popup.
+					locationMatch = levelMatches;
+				}
+			}
+		}
 
-    if (!locationMatch) {
-      if (levelMismatch) {
-        throw Object.assign(new Error('LEVEL_MISMATCH'), { status: 400, data: levelMismatch });
-      }
-      throw Object.assign(new Error('ALTERNATE_MISMATCH'), { status: 400 });
-    }
-  }
+		if (!locationMatch) {
+			if (levelMismatch) {
+				throw Object.assign(new Error('LEVEL_MISMATCH'), { status: 400, data: levelMismatch });
+			}
+			throw Object.assign(new Error('ALTERNATE_MISMATCH'), { status: 400 });
+		}
+	}
 
-  // ── Execute pull ────────────────────────────────────────────────────────────
-  // Exactly one of palletId/upc/location was required above (INVALID_INPUT otherwise),
-  // so this unambiguously identifies which field actually verified the pull.
-  const verifiedVia = body.palletId != null ? 'PID' : body.upc != null ? 'UPC' : 'LID';
+	// ── Execute pull ────────────────────────────────────────────────────────────
+	// Exactly one of palletId/upc/location was required above (INVALID_INPUT otherwise),
+	// so this unambiguously identifies which field actually verified the pull.
+	const verifiedVia = body.palletId != null ? 'PID' : body.upc != null ? 'UPC' : 'LID';
 
-  // Deduct the container's quantities from the pallet; floor at 0.
-  // Any carton pull always zeroes the pallet count (breaks full-pallet status).
-  const newCartons = Math.max(0, pallet.currentCartons - container.cartonQuantity);
-  const newSSPs    = Math.max(0, pallet.currentSSPs    - container.sspQuantity);
-  const newPallets = 0;
+	// Deduct the container's quantities from the pallet; floor at 0.
+	// Any carton pull always zeroes the pallet count (breaks full-pallet status).
+	const newCartons = Math.max(0, pallet.currentCartons - container.cartonQuantity);
+	const newSSPs = Math.max(0, pallet.currentSSPs - container.sspQuantity);
+	const newPallets = 0;
 
-  // FP pulls consume the whole pallet's full-pallet count; CA/CF pulls never touch it.
-  const pulledPallets = body.pullFunction === 'FP' ? pallet.currentPallets : 0;
+	// FP pulls consume the whole pallet's full-pallet count; CA/CF pulls never touch it.
+	const pulledPallets = body.pullFunction === 'FP' ? pallet.currentPallets : 0;
 
-  const loc = pallet.location;
+	const loc = pallet.location;
 
-  // PULL (container lifecycle — #213): container → PULLED, pallet quantities, and the
-  // pallet's pull-pending recompute (back to STORED only once every one of its containers
-  // has been pulled) all commit in one transaction. Previously the status recompute ran as
-  // a separate completePull call after the transaction, a window #211 called out.
-  await pullContainer({
-    cid: container.cid,
-    palletId: pallet.pid,
-    palletUpdate: {
-      currentPallets: newPallets,
-      currentCartons: newCartons,
-      currentSSPs:    newSSPs,
-      lastPulledByZ:  auth.zNumber,
-      lastPulledAt:   new Date(),
-    },
-  });
+	// PULL (container lifecycle — #213): container → PULLED, pallet quantities, and the
+	// pallet's pull-pending recompute (back to STORED only once every one of its containers
+	// has been pulled) all commit in one transaction. Previously the status recompute ran as
+	// a separate completePull call after the transaction, a window #211 called out.
+	await pullContainer({
+		cid: container.cid,
+		palletId: pallet.pid,
+		palletUpdate: {
+			currentPallets: newPallets,
+			currentCartons: newCartons,
+			currentSSPs: newSSPs,
+			lastPulledByZ: auth.zNumber,
+			lastPulledAt: new Date(),
+		},
+	});
 
-  await writeLog(pulled(body.pullFunction, {
-    userId: auth.zNumber,
-    palletId: pallet.pid,
-    locationAisle: loc?.aisle,
-    locationBin:   loc?.bin,
-    locationLevel: loc?.level,
-    dept: pallet.dept,
-    class: pallet.class,
-    item: pallet.item,
-    details: {
-      containerId: container.cid,
-      pullFunction: body.pullFunction,
-      pulled: { pallets: pulledPallets, cartons: container.cartonQuantity, ssps: container.sspQuantity },
-      remaining: { pallets: newPallets, cartons: newCartons, ssps: newSSPs },
-      verifiedVia,
-      wasScanned: body.wasScanned === true,
-      ...(confirmedLevel != null && { confirmedLevel }),
-    },
-  }));
+	await writeLog(
+		pulled(body.pullFunction, {
+			userId: auth.zNumber,
+			palletId: pallet.pid,
+			locationAisle: loc?.aisle,
+			locationBin: loc?.bin,
+			locationLevel: loc?.level,
+			dept: pallet.dept,
+			class: pallet.class,
+			item: pallet.item,
+			details: {
+				containerId: container.cid,
+				pullFunction: body.pullFunction,
+				pulled: {
+					pallets: pulledPallets,
+					cartons: container.cartonQuantity,
+					ssps: container.sspQuantity,
+				},
+				remaining: { pallets: newPallets, cartons: newCartons, ssps: newSSPs },
+				verifiedVia,
+				wasScanned: body.wasScanned === true,
+				...(confirmedLevel != null && { confirmedLevel }),
+			},
+		})
+	);
 
-  // Build the 8-digit location ID string (or null if the pallet has no location).
-  const locationId =
-    loc
-      ? String(loc.aisle).padStart(3, '0') +
-        String(loc.bin).padStart(3, '0') +
-        String(loc.level).padStart(2, '0')
-      : null;
+	// Build the 8-digit location ID string (or null if the pallet has no location).
+	const locationId = loc
+		? String(loc.aisle).padStart(3, '0') +
+			String(loc.bin).padStart(3, '0') +
+			String(loc.level).padStart(2, '0')
+		: null;
 
-  return {
-    location: locationId,
-    updatedQuantity: { pallets: newPallets, cartons: newCartons, ssps: newSSPs },
-  };
+	return {
+		location: locationId,
+		updatedQuantity: { pallets: newPallets, cartons: newCartons, ssps: newSSPs },
+	};
 }
 
 app.http('verifyPull', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'pulls/verify',
-  handler: withHandler(verifyPull),
+	methods: ['POST'],
+	authLevel: 'anonymous',
+	route: 'pulls/verify',
+	handler: withHandler(verifyPull),
 });

@@ -3,15 +3,15 @@ import { hasMinRole } from './permissions.js';
 import type { Role } from './jwt.js';
 
 export interface AccessiblePrefix {
-  letter: string;
-  desc: string;
+	letter: string;
+	desc: string;
 }
 
 export interface ReasonCodeOption {
-  number: string;
-  desc: string;
-  /** Prefixes this reason is restricted to, or null if available under any prefix. */
-  restrictedToPrefixes: string[] | null;
+	number: string;
+	desc: string;
+	/** Prefixes this reason is restricted to, or null if available under any prefix. */
+	restrictedToPrefixes: string[] | null;
 }
 
 /**
@@ -23,28 +23,35 @@ export interface ReasonCodeOption {
  * @param zNumber - The authenticated user's zNumber
  * @param role - The authenticated user's role, from the JWT payload
  */
-export async function getUserAccessiblePrefixes(zNumber: string, role: Role): Promise<AccessiblePrefix[]> {
-  const user = await prisma.user.findUnique({
-    where: { zNumber },
-    select: { departmentId: true, userDepartments: { select: { departmentId: true } } },
-  });
-  if (!user) return [];
+export async function getUserAccessiblePrefixes(
+	zNumber: string,
+	role: Role
+): Promise<AccessiblePrefix[]> {
+	const user = await prisma.user.findUnique({
+		where: { zNumber },
+		select: { departmentId: true, userDepartments: { select: { departmentId: true } } },
+	});
+	if (!user) return [];
 
-  const departmentIds = new Set([user.departmentId, ...user.userDepartments.map((d) => d.departmentId)]);
+	const departmentIds = new Set([
+		user.departmentId,
+		...user.userDepartments.map((d) => d.departmentId),
+	]);
 
-  const prefixes = await prisma.reasonCodePrefix.findMany();
-  const accessible = prefixes.filter((p) =>
-    (p.departmentId != null && departmentIds.has(p.departmentId)) ||
-    (p.minRole != null && hasMinRole(role, p.minRole as Role)),
-  );
-  // Home department first — gives the frontend an unambiguous default to pre-select when
-  // a field mounts with no other value/session-sticky prefix to fall back on yet.
-  accessible.sort((a, b) => {
-    const aHome = a.departmentId === user.departmentId ? 0 : 1;
-    const bHome = b.departmentId === user.departmentId ? 0 : 1;
-    return aHome - bHome;
-  });
-  return accessible.map((p) => ({ letter: p.letter, desc: p.desc }));
+	const prefixes = await prisma.reasonCodePrefix.findMany();
+	const accessible = prefixes.filter(
+		(p) =>
+			(p.departmentId != null && departmentIds.has(p.departmentId)) ||
+			(p.minRole != null && hasMinRole(role, p.minRole as Role))
+	);
+	// Home department first — gives the frontend an unambiguous default to pre-select when
+	// a field mounts with no other value/session-sticky prefix to fall back on yet.
+	accessible.sort((a, b) => {
+		const aHome = a.departmentId === user.departmentId ? 0 : 1;
+		const bHome = b.departmentId === user.departmentId ? 0 : 1;
+		return aHome - bHome;
+	});
+	return accessible.map((p) => ({ letter: p.letter, desc: p.desc }));
 }
 
 /**
@@ -57,27 +64,31 @@ export async function getUserAccessiblePrefixes(zNumber: string, role: Role): Pr
  * @param domain - `HOLD` or `PALLET_ADJUST`
  */
 export async function getReasonCodesForDomain(domain: string): Promise<ReasonCodeOption[]> {
-  const domainRows = await prisma.reasonCodeDomain.findMany({
-    where: { domain },
-    select: { reasonCodeNumber: true },
-  });
-  const numbers = domainRows.map((d) => d.reasonCodeNumber);
-  if (numbers.length === 0) return [];
+	const domainRows = await prisma.reasonCodeDomain.findMany({
+		where: { domain },
+		select: { reasonCodeNumber: true },
+	});
+	const numbers = domainRows.map((d) => d.reasonCodeNumber);
+	if (numbers.length === 0) return [];
 
-  const [reasons, allowances] = await Promise.all([
-    prisma.reasonCode.findMany({ where: { number: { in: numbers } } }),
-    prisma.reasonCodePrefixAllowance.findMany({ where: { reasonCodeNumber: { in: numbers } } }),
-  ]);
+	const [reasons, allowances] = await Promise.all([
+		prisma.reasonCode.findMany({ where: { number: { in: numbers } } }),
+		prisma.reasonCodePrefixAllowance.findMany({ where: { reasonCodeNumber: { in: numbers } } }),
+	]);
 
-  const allowanceMap = new Map<string, string[]>();
-  for (const a of allowances) {
-    if (!allowanceMap.has(a.reasonCodeNumber)) allowanceMap.set(a.reasonCodeNumber, []);
-    allowanceMap.get(a.reasonCodeNumber)!.push(a.prefixLetter);
-  }
+	const allowanceMap = new Map<string, string[]>();
+	for (const a of allowances) {
+		if (!allowanceMap.has(a.reasonCodeNumber)) allowanceMap.set(a.reasonCodeNumber, []);
+		allowanceMap.get(a.reasonCodeNumber)!.push(a.prefixLetter);
+	}
 
-  return reasons
-    .map((r) => ({ number: r.number, desc: r.desc, restrictedToPrefixes: allowanceMap.get(r.number) ?? null }))
-    .sort((a, b) => a.number.localeCompare(b.number));
+	return reasons
+		.map((r) => ({
+			number: r.number,
+			desc: r.desc,
+			restrictedToPrefixes: allowanceMap.get(r.number) ?? null,
+		}))
+		.sort((a, b) => a.number.localeCompare(b.number));
 }
 
 /**
@@ -91,36 +102,38 @@ export async function getReasonCodesForDomain(domain: string): Promise<ReasonCod
  *   the number isn't valid for this domain
  */
 export async function validateReasonCode(
-  zNumber: string,
-  role: Role,
-  domain: string,
-  prefix: string,
-  number: string,
+	zNumber: string,
+	role: Role,
+	domain: string,
+	prefix: string,
+	number: string
 ): Promise<void> {
-  const accessible = await getUserAccessiblePrefixes(zNumber, role);
-  if (!accessible.some((p) => p.letter === prefix)) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const accessible = await getUserAccessiblePrefixes(zNumber, role);
+	if (!accessible.some((p) => p.letter === prefix)) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  const reasonCode = await prisma.reasonCode.findUnique({ where: { number } });
-  if (!reasonCode) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const reasonCode = await prisma.reasonCode.findUnique({ where: { number } });
+	if (!reasonCode) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  const domainRow = await prisma.reasonCodeDomain.findUnique({
-    where: { reasonCodeNumber_domain: { reasonCodeNumber: number, domain } },
-  });
-  if (!domainRow) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const domainRow = await prisma.reasonCodeDomain.findUnique({
+		where: { reasonCodeNumber_domain: { reasonCodeNumber: number, domain } },
+	});
+	if (!domainRow) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  const allowanceCount = await prisma.reasonCodePrefixAllowance.count({ where: { reasonCodeNumber: number } });
-  if (allowanceCount > 0) {
-    const allowed = await prisma.reasonCodePrefixAllowance.findUnique({
-      where: { reasonCodeNumber_prefixLetter: { reasonCodeNumber: number, prefixLetter: prefix } },
-    });
-    if (!allowed) {
-      throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-    }
-  }
+	const allowanceCount = await prisma.reasonCodePrefixAllowance.count({
+		where: { reasonCodeNumber: number },
+	});
+	if (allowanceCount > 0) {
+		const allowed = await prisma.reasonCodePrefixAllowance.findUnique({
+			where: { reasonCodeNumber_prefixLetter: { reasonCodeNumber: number, prefixLetter: prefix } },
+		});
+		if (!allowed) {
+			throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+		}
+	}
 }

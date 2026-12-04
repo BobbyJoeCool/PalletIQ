@@ -14,10 +14,10 @@
  * @returns true when the pair is acceptable
  */
 export function isRangeEndValid(start: string, end: string, allowEqual: boolean): boolean {
-  if (end.trim() === '') return true;
-  if (start.trim() === '') return false;
-  const s = Number(start);
-  const e = Number(end);
-  if (!Number.isFinite(s) || !Number.isFinite(e)) return false;
-  return allowEqual ? e >= s : e > s;
+	if (end.trim() === '') return true;
+	if (start.trim() === '') return false;
+	const s = Number(start);
+	const e = Number(end);
+	if (!Number.isFinite(s) || !Number.isFinite(e)) return false;
+	return allowEqual ? e >= s : e > s;
 }

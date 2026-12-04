@@ -28,29 +28,29 @@ type WebServer = Extract<NonNullable<PlaywrightTestConfig['webServer']>, unknown
 
 /** The test API: brings the test DB up first, then serves on :7072 with api/.env.test. */
 export const testApiServer: WebServer = {
-  command: 'npm run test:db:up && npm run start:test',
-  cwd: API_DIR,
-  url: `${E2E_API_URL}/api/health`,
-  reuseExistingServer: true,
-  // A first run pulls the MySQL image and seeds ~56k locations.
-  timeout: 600_000,
-  stdout: 'ignore',
-  stderr: 'pipe',
+	command: 'npm run test:db:up && npm run start:test',
+	cwd: API_DIR,
+	url: `${E2E_API_URL}/api/health`,
+	reuseExistingServer: true,
+	// A first run pulls the MySQL image and seeds ~56k locations.
+	timeout: 600_000,
+	stdout: 'ignore',
+	stderr: 'pipe',
 };
 
 /** The floor app's Vite dev server on :5175, proxying /api to the test API. */
 export const testFloorAppServer: WebServer = {
-  command: 'npx vite --port 5175 --strictPort',
-  cwd: FLOOR_APP_DIR,
-  url: E2E_FLOOR_APP_URL,
-  reuseExistingServer: true,
-  timeout: 120_000,
-  env: { PALLETIQ_API_URL: E2E_API_URL },
+	command: 'npx vite --port 5175 --strictPort',
+	cwd: FLOOR_APP_DIR,
+	url: E2E_FLOOR_APP_URL,
+	reuseExistingServer: true,
+	timeout: 120_000,
+	env: { PALLETIQ_API_URL: E2E_API_URL },
 };
 
 /** The servers Playwright should start: none in dev mode. */
 export function e2eWebServers(servers: WebServer[]): WebServer[] | undefined {
-  return E2E_DEV_MODE ? undefined : servers;
+	return E2E_DEV_MODE ? undefined : servers;
 }
 
 /**
@@ -60,7 +60,8 @@ export function e2eWebServers(servers: WebServer[]): WebServer[] | undefined {
  * `E2E_SKIP_RESEED=1` skips it when rerunning a single spec.
  */
 export async function reseedTestDatabase(): Promise<void> {
-  if (E2E_DEV_MODE || process.env.E2E_SKIP_RESEED === '1') return;
-  const res = await fetch(`${E2E_API_URL}/api/demo/reseed`, { method: 'POST' });
-  if (!res.ok) throw new Error(`Reseeding the test database failed: ${res.status} ${await res.text()}`);
+	if (E2E_DEV_MODE || process.env.E2E_SKIP_RESEED === '1') return;
+	const res = await fetch(`${E2E_API_URL}/api/demo/reseed`, { method: 'POST' });
+	if (!res.ok)
+		throw new Error(`Reseeding the test database failed: ${res.status} ${await res.text()}`);
 }

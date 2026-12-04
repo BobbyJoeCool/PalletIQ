@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { HOLD_LABELS, type HoldCategory } from '../components/shared/HoldPanel';
 import { ItemDemoScannerBar } from '../components/shared/ItemDemoScannerBar';
-import { LocationEntryFields, type LocationEntryFieldsHandle } from '../components/shared/LocationEntryFields';
+import {
+	LocationEntryFields,
+	type LocationEntryFieldsHandle,
+} from '../components/shared/LocationEntryFields';
 import { LooseSspsField, type LooseSspsFieldHandle } from '../components/shared/LooseSspsField';
 import { NumpadFieldBox } from '../components/shared/NumpadFieldBox';
 import { SessionHistoryPanel } from '../components/shared/SessionHistoryPanel';
@@ -36,13 +39,35 @@ type Mode = 'single' | 'multiple';
 
 // ItemLookup's shape now lives in PARContext.tsx (App-Wide screen-persistence, v1.7.0)
 // as `PARItemLookup`, imported above rather than redeclared.
-interface ReinstateRowResult { palletId: number; cartons: number; ssps: number; cartonsPerPallet: number; status: 'PUT_PENDING' | 'STORED'; locationId: string | null }
-interface ReinstateResult { pallets: ReinstateRowResult[] }
-interface LocationStatusInfo { status: string; holdCategory: HoldCategory | null; contraction: boolean; storageCode: string; size: string }
+interface ReinstateRowResult {
+	palletId: number;
+	cartons: number;
+	ssps: number;
+	cartonsPerPallet: number;
+	status: 'PUT_PENDING' | 'STORED';
+	locationId: string | null;
+}
+interface ReinstateResult {
+	pallets: ReinstateRowResult[];
+}
+interface LocationStatusInfo {
+	status: string;
+	holdCategory: HoldCategory | null;
+	contraction: boolean;
+	storageCode: string;
+	size: string;
+}
 /** One row in the session-local Reinstate Log (v1.7.0) — `key` doubles as React's list key
  *  since a Pallet ID is already unique per row. `locationId` is null for a PUT_PENDING
  *  create (no Location entered/resolved), same as `ReinstateRowResult`'s own field. */
-interface ReinstateHistoryEntry { key: number; palletId: number; dpci: string; cartons: number; locationId: string | null; timestamp: Date }
+interface ReinstateHistoryEntry {
+	key: number;
+	palletId: number;
+	dpci: string;
+	cartons: number;
+	locationId: string | null;
+	timestamp: Date;
+}
 
 // Entry boxes use NumpadFieldBox's `entry` size preset (h-[54px]) — see #216.
 
@@ -52,42 +77,58 @@ interface ReinstateHistoryEntry { key: number; palletId: number; dpci: string; c
  *  tappable). Core PAR redesign principle still holds: the label is visible even while
  *  the value is blank. */
 function PlainText({
-  label, value, width = 'w-[220px]', compact = false,
-}: { label: string; value: string; width?: string; compact?: boolean }) {
-  return (
-    <div className={`flex flex-col ${compact ? 'gap-0' : 'gap-1'} ${width}`}>
-      <span className={`font-ui font-medium text-[#9A9A9A] uppercase tracking-wider ${compact ? 'text-[11px]' : 'text-[13px]'}`}>{label}</span>
-      <span className={`flex items-center font-data font-medium text-[#CFCFCF] ${compact ? 'h-[22px] text-[14px]' : 'h-[60px] text-[20px]'}`}>
-        {value || <span className="text-[#444]">—</span>}
-      </span>
-    </div>
-  );
+	label,
+	value,
+	width = 'w-[220px]',
+	compact = false,
+}: {
+	label: string;
+	value: string;
+	width?: string;
+	compact?: boolean;
+}) {
+	return (
+		<div className={`flex flex-col ${compact ? 'gap-0' : 'gap-1'} ${width}`}>
+			<span
+				className={`font-ui font-medium text-[#9A9A9A] uppercase tracking-wider ${compact ? 'text-[11px]' : 'text-[13px]'}`}
+			>
+				{label}
+			</span>
+			<span
+				className={`flex items-center font-data font-medium text-[#CFCFCF] ${compact ? 'h-[22px] text-[14px]' : 'h-[60px] text-[20px]'}`}
+			>
+				{value || <span className="text-[#444]">—</span>}
+			</span>
+		</div>
+	);
 }
 
 /** Small vertical two-option toggle for Row 3's Single/Multiple Pallet selector — stacked
  *  rather than the app's usual horizontal SegmentedControl, per direct instruction ("a
  *  smaller selection, stacked on the left of the screen for this row"). */
 function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
-  const options: { value: Mode; label: string }[] = [
-    { value: 'single', label: 'Single Pallet' },
-    { value: 'multiple', label: 'Multiple Pallets' },
-  ];
-  return (
-    <div className="flex flex-col gap-2 w-[144px] shrink-0">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => onChange(opt.value)}
-          className={`h-[47px] px-4 rounded-[10px] font-ui text-[14px] font-semibold border-2 transition-colors text-left ${
-            mode === opt.value ? 'border-[#CC0000] bg-[#CC0000]/10 text-white' : 'border-[#3A3A3A] text-[#9A9A9A] hover:border-[#555]'
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  );
+	const options: { value: Mode; label: string }[] = [
+		{ value: 'single', label: 'Single Pallet' },
+		{ value: 'multiple', label: 'Multiple Pallets' },
+	];
+	return (
+		<div className="flex flex-col gap-2 w-[144px] shrink-0">
+			{options.map((opt) => (
+				<button
+					key={opt.value}
+					type="button"
+					onClick={() => onChange(opt.value)}
+					className={`h-[47px] px-4 rounded-[10px] font-ui text-[14px] font-semibold border-2 transition-colors text-left ${
+						mode === opt.value
+							? 'border-[#CC0000] bg-[#CC0000]/10 text-white'
+							: 'border-[#3A3A3A] text-[#9A9A9A] hover:border-[#555]'
+					}`}
+				>
+					{opt.label}
+				</button>
+			))}
+		</div>
+	);
 }
 
 /**
@@ -98,661 +139,781 @@ function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
  * Documentation/ScreenSpecs/PAR.md.
  */
 export function PARPage() {
-  const { token, user } = useAuth();
-  const { setMessage, clearMessage, showError } = useMessageBar();
-  const { hidePanel, showNumpad } = useNumpad();
-  const [searchParams] = useSearchParams();
-  const isIM = ['IM', 'LEAD', 'MANAGER', 'ADMIN'].includes(user?.role ?? '');
+	const { token, user } = useAuth();
+	const { setMessage, clearMessage, showError } = useMessageBar();
+	const { hidePanel, showNumpad } = useNumpad();
+	const [searchParams] = useSearchParams();
+	const isIM = ['IM', 'LEAD', 'MANAGER', 'ADMIN'].includes(user?.role ?? '');
 
-  // Keeps the on-screen Numpad panel visible at all times on this screen (direct
-  // instruction) — every field here is numpad-driven except Printer, a free-text field
-  // that calls up the Keyboard panel instead while it's focused (direct instruction: "you
-  // are typing in a printer, which needs the keyboard"); Printer's own onFocus calls
-  // resetToNumpad() on commit just like every numpad field does, so the screen falls back
-  // to its default Numpad-visible state the moment the worker's done typing a printer id.
-  // hidePanel() (called by every field's own onSubmit, per the app-wide convention of
-  // closing the panel once a field resolves) closes the panel as a side effect of clearing
-  // the active-field highlight — resetToNumpad clears that highlight the normal way, then
-  // immediately reopens the numpad so it never actually disappears between fields.
-  const resetToNumpad = useCallback(() => { hidePanel(); showNumpad(); }, [hidePanel, showNumpad]);
-  useEffect(() => {
-    showNumpad();
-  }, [showNumpad]);
+	// Keeps the on-screen Numpad panel visible at all times on this screen (direct
+	// instruction) — every field here is numpad-driven except Printer, a free-text field
+	// that calls up the Keyboard panel instead while it's focused (direct instruction: "you
+	// are typing in a printer, which needs the keyboard"); Printer's own onFocus calls
+	// resetToNumpad() on commit just like every numpad field does, so the screen falls back
+	// to its default Numpad-visible state the moment the worker's done typing a printer id.
+	// hidePanel() (called by every field's own onSubmit, per the app-wide convention of
+	// closing the panel once a field resolves) closes the panel as a side effect of clearing
+	// the active-field highlight — resetToNumpad clears that highlight the normal way, then
+	// immediately reopens the numpad so it never actually disappears between fields.
+	const resetToNumpad = useCallback(() => {
+		hidePanel();
+		showNumpad();
+	}, [hidePanel, showNumpad]);
+	useEffect(() => {
+		showNumpad();
+	}, [showNumpad]);
 
-  // Screen-wide auto-advance (v1.6.11, direct instruction; Size step added v1.7.0 —
-  // "after entering VCP/SSP, it should direct to Size before we direct to carton count") —
-  // DPCI/UPC → VCP → SSP → Size (skipped when a Location is already entered, since it's
-  // disabled/inherited then) → Cartons → SSPs → Month→Day→Year (if the item requires an
-  // Expiration Date) or straight to Location's Aisle box otherwise). `locationAutoFocus` is
-  // declared up here (rather
-  // than alongside the rest of Location's own state, further down) because both branches
-  // of that fork — Expiration Date's own `handleYearConfirm` and Cartons/SSPs' own
-  // `handleSspsConfirm` — need to set it, and both are declared before Location's section;
-  // a plain `useState` setter has no dependencies of its own, so relocating just this one
-  // declaration is enough to satisfy the project's React Compiler lint integration, which
-  // (unlike a plain closure at runtime) requires a value to be textually declared before
-  // any code that references it, even inside a deferred callback body.
-  const [locationAutoFocus, setLocationAutoFocus] = useState(false);
-  // Same reasoning, for the two forward-referenced *functions* below (DPCI/UPC's resolve
-  // handlers need to call VCP's own focus function; VCP/SSP's SSP handler needs to call
-  // Cartons' own focus function) — unlike a bare state setter, these can't simply be
-  // hoisted by relocating a single line, since each closes over its own section's field
-  // hooks, which stay declared in their natural reading-order position. A ref updated
-  // after every render (mirroring NumpadContext's own onActiveChangeRef pattern, via
-  // useEffect rather than a direct render-body assignment — see LocationEntryFields.tsx's
-  // own pre-existing "Cannot access refs during render" lint error, which that pattern
-  // trips and this one is written to avoid) gives the compiler something it can verify
-  // statically, in place of a plain forward reference it can't.
-  const focusVcpRef = useRef(() => {});
-  const focusCartonsRef = useRef(() => {});
-  // Same forward-reference need as focusVcpRef/focusCartonsRef above: dpciFields'
-  // onBeforeResolve (declared before upcFields) clears the UPC field on a DPCI entry, but
-  // upcFields doesn't exist yet at that point — see the useEffect near upcFields' own
-  // declaration that keeps this current.
-  const clearUpcFieldRef = useRef(() => {});
+	// Screen-wide auto-advance (v1.6.11, direct instruction; Size step added v1.7.0 —
+	// "after entering VCP/SSP, it should direct to Size before we direct to carton count") —
+	// DPCI/UPC → VCP → SSP → Size (skipped when a Location is already entered, since it's
+	// disabled/inherited then) → Cartons → SSPs → Month→Day→Year (if the item requires an
+	// Expiration Date) or straight to Location's Aisle box otherwise). `locationAutoFocus` is
+	// declared up here (rather
+	// than alongside the rest of Location's own state, further down) because both branches
+	// of that fork — Expiration Date's own `handleYearConfirm` and Cartons/SSPs' own
+	// `handleSspsConfirm` — need to set it, and both are declared before Location's section;
+	// a plain `useState` setter has no dependencies of its own, so relocating just this one
+	// declaration is enough to satisfy the project's React Compiler lint integration, which
+	// (unlike a plain closure at runtime) requires a value to be textually declared before
+	// any code that references it, even inside a deferred callback body.
+	const [locationAutoFocus, setLocationAutoFocus] = useState(false);
+	// Same reasoning, for the two forward-referenced *functions* below (DPCI/UPC's resolve
+	// handlers need to call VCP's own focus function; VCP/SSP's SSP handler needs to call
+	// Cartons' own focus function) — unlike a bare state setter, these can't simply be
+	// hoisted by relocating a single line, since each closes over its own section's field
+	// hooks, which stay declared in their natural reading-order position. A ref updated
+	// after every render (mirroring NumpadContext's own onActiveChangeRef pattern, via
+	// useEffect rather than a direct render-body assignment — see LocationEntryFields.tsx's
+	// own pre-existing "Cannot access refs during render" lint error, which that pattern
+	// trips and this one is written to avoid) gives the compiler something it can verify
+	// statically, in place of a plain forward reference it can't.
+	const focusVcpRef = useRef(() => {});
+	const focusCartonsRef = useRef(() => {});
+	// Same forward-reference need as focusVcpRef/focusCartonsRef above: dpciFields'
+	// onBeforeResolve (declared before upcFields) clears the UPC field on a DPCI entry, but
+	// upcFields doesn't exist yet at that point — see the useEffect near upcFields' own
+	// declaration that keeps this current.
+	const clearUpcFieldRef = useRef(() => {});
 
-  // ── Row 1: DPCI / UPC / Description (Expiration Date state lives here too,
-  // rendered just before Location further down) ─────────────────────
-  // Numpad-driven Dept/Class/Item chain (v1.6.11, direct instruction — replaces the
-  // former shared DpciField's (removed, #216) plain-native-input design, which was deliberately built for
-  // infrequent admin edits, not this screen's now-fully-numpad-driven kiosk flow).
-  // Mirrors IID's own identical Dept→Class→Item chain shape, with one deliberate
-  // deviation from IID's own value-ref pattern: `handleItemConfirm` below reads
-  // `deptField.value`/`classField.value` directly (the hook's own reactive state) instead
-  // of parallel `deptValueRef`/`classValueRef` refs populated only by the chain's own
-  // handlers. Those refs were the suspected root cause of "hand-entering a DPCI comes back
-  // invalid" (v1.6.11 bugfix, 2026-07-20) — they're never updated by any *other* path that
-  // sets these fields (a demo picker's `.set()` calls, the `?dpci=` URL pre-population, a
-  // UPC lookup's DPCI auto-fill), so a worker retyping just one box after any of those,
-  // or tapping directly into Class/Item without going through Dept first (each box is
-  // independently tappable — nothing enforces in-order entry), would silently read a
-  // stale/empty ref instead of what's actually on screen. Reading `.value` directly is
-  // always correct by construction — whatever's displayed is exactly what gets looked up,
-  // regardless of how it got there.
+	// ── Row 1: DPCI / UPC / Description (Expiration Date state lives here too,
+	// rendered just before Location further down) ─────────────────────
+	// Numpad-driven Dept/Class/Item chain (v1.6.11, direct instruction — replaces the
+	// former shared DpciField's (removed, #216) plain-native-input design, which was deliberately built for
+	// infrequent admin edits, not this screen's now-fully-numpad-driven kiosk flow).
+	// Mirrors IID's own identical Dept→Class→Item chain shape, with one deliberate
+	// deviation from IID's own value-ref pattern: `handleItemConfirm` below reads
+	// `deptField.value`/`classField.value` directly (the hook's own reactive state) instead
+	// of parallel `deptValueRef`/`classValueRef` refs populated only by the chain's own
+	// handlers. Those refs were the suspected root cause of "hand-entering a DPCI comes back
+	// invalid" (v1.6.11 bugfix, 2026-07-20) — they're never updated by any *other* path that
+	// sets these fields (a demo picker's `.set()` calls, the `?dpci=` URL pre-population, a
+	// UPC lookup's DPCI auto-fill), so a worker retyping just one box after any of those,
+	// or tapping directly into Class/Item without going through Dept first (each box is
+	// independently tappable — nothing enforces in-order entry), would silently read a
+	// stale/empty ref instead of what's actually on screen. Reading `.value` directly is
+	// always correct by construction — whatever's displayed is exactly what gets looked up,
+	// regardless of how it got there.
 
-  // Printer (#168) — the shared PrinterField, validated against the active printers in the
-  // Printer table; defaults to OCL0 (Feature-14 brief). Create is blocked while invalid.
-  const [printer, setPrinter] = useState(DEFAULT_PRINTER);
-  const [printerInvalid, setPrinterInvalid] = useState(false);
+	// Printer (#168) — the shared PrinterField, validated against the active printers in the
+	// Printer table; defaults to OCL0 (Feature-14 brief). Create is blocked while invalid.
+	const [printer, setPrinter] = useState(DEFAULT_PRINTER);
+	const [printerInvalid, setPrinterInvalid] = useState(false);
 
-  // Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
-  // PARContext.tsx's own doc comment; mirrors LII/PII/ISI's identical pattern, scoped to
-  // just the resolved item (not the whole multi-step create form).
-  const { item, setItem } = usePAR();
-  const [expirationDate, setExpirationDate] = useState(''); // ISO YYYY-MM-DD, or ''
-  const [expirationInvalid, setExpirationInvalid] = useState(false);
-  const [expirationConfirmPending, setExpirationConfirmPending] = useState(false);
+	// Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
+	// PARContext.tsx's own doc comment; mirrors LII/PII/ISI's identical pattern, scoped to
+	// just the resolved item (not the whole multi-step create form).
+	const { item, setItem } = usePAR();
+	const [expirationDate, setExpirationDate] = useState(''); // ISO YYYY-MM-DD, or ''
+	const [expirationInvalid, setExpirationInvalid] = useState(false);
+	const [expirationConfirmPending, setExpirationConfirmPending] = useState(false);
 
-  /** DPCI entry chain (issue #159, shared with IID/ISI/PII's Edit mode) — looks up the
-   *  item, populating Description/Expiration-required state, and clears the UPC field
-   *  (v1.6.11 revised, direct instruction — "if the DPCI is entered, it should clear the
-   *  UPC field"). Asymmetric with the reverse direction: resolving via UPC still populates
-   *  the DPCI boxes (see upcFields below), but DPCI is the anchor identifier everywhere else
-   *  in the app, so entering one directly supersedes whatever was in UPC rather than leaving
-   *  a now-mismatched value visible. */
-  const dpciFields = useDpciFields<PARItemLookup>({
-    fetch: useCallback((digits) => apiFetch<PARItemLookup>(`/api/items/dpci/${digits}`, token!), [token]),
-    onBeforeResolve: useCallback(() => {
-      resetToNumpad();
-      clearUpcFieldRef.current();
-    }, [resetToNumpad]),
-    onResolved: useCallback((data) => {
-      setItem(data);
-      clearMessage(); // issue #95 — clears a stale error from a prior failed attempt
-      // Screen-wide auto-advance (v1.6.11, direct instruction): "after entering the DPCI
-      // or UPC, the VCP box should focus." Via focusVcpRef, not focusVcp directly — see
-      // that ref's own declaration comment (near the top of the component) for why.
-      focusVcpRef.current();
-    }, [setItem, clearMessage]),
-    onNotFound: useCallback(() => {
-      showError('DPCI not found');
-      setItem(null);
-    }, [showError, setItem]),
-  });
-  const { deptField, classField, itemField, dpciInvalid } = dpciFields;
-  const dpciDigits = `${deptField.value}${classField.value}${itemField.value}`;
+	/** DPCI entry chain (issue #159, shared with IID/ISI/PII's Edit mode) — looks up the
+	 *  item, populating Description/Expiration-required state, and clears the UPC field
+	 *  (v1.6.11 revised, direct instruction — "if the DPCI is entered, it should clear the
+	 *  UPC field"). Asymmetric with the reverse direction: resolving via UPC still populates
+	 *  the DPCI boxes (see upcFields below), but DPCI is the anchor identifier everywhere else
+	 *  in the app, so entering one directly supersedes whatever was in UPC rather than leaving
+	 *  a now-mismatched value visible. */
+	const dpciFields = useDpciFields<PARItemLookup>({
+		fetch: useCallback(
+			(digits) => apiFetch<PARItemLookup>(`/api/items/dpci/${digits}`, token!),
+			[token]
+		),
+		onBeforeResolve: useCallback(() => {
+			resetToNumpad();
+			clearUpcFieldRef.current();
+		}, [resetToNumpad]),
+		onResolved: useCallback(
+			(data) => {
+				setItem(data);
+				clearMessage(); // issue #95 — clears a stale error from a prior failed attempt
+				// Screen-wide auto-advance (v1.6.11, direct instruction): "after entering the DPCI
+				// or UPC, the VCP box should focus." Via focusVcpRef, not focusVcp directly — see
+				// that ref's own declaration comment (near the top of the component) for why.
+				focusVcpRef.current();
+			},
+			[setItem, clearMessage]
+		),
+		onNotFound: useCallback(() => {
+			showError('DPCI not found');
+			setItem(null);
+		}, [showError, setItem]),
+	});
+	const { deptField, classField, itemField, dpciInvalid } = dpciFields;
+	const dpciDigits = `${deptField.value}${classField.value}${itemField.value}`;
 
-  /** UPC entry field (issue #160, shared with IID/ISI) — looks up the item, also
-   *  populating the DPCI boxes on success (the confirmed asymmetric behavior — UPC never
-   *  gets populated back, DPCI always does, so this doesn't clear DPCI on begin the way
-   *  dpciFields.onBeforeResolve clears UPC). */
-  const upcFields = useUpcField<PARItemLookup>({
-    fetch: useCallback((upc) => apiFetch<PARItemLookup>(`/api/items/upc/${encodeURIComponent(upc)}`, token!), [token]),
-    onBeforeResolve: useCallback(() => {
-      resetToNumpad();
-    }, [resetToNumpad]),
-    onResolved: useCallback((data) => {
-      setItem(data);
-      dpciFields.setFromDpci(data.dpci);
-      clearMessage(); // issue #95 — clears a stale error from a prior failed attempt
-      focusVcpRef.current();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [setItem, clearMessage]),
-    onNotFound: useCallback(() => {
-      showError('UPC not found');
-    }, [showError]),
-  });
-  useEffect(() => { clearUpcFieldRef.current = upcFields.clear; });
+	/** UPC entry field (issue #160, shared with IID/ISI) — looks up the item, also
+	 *  populating the DPCI boxes on success (the confirmed asymmetric behavior — UPC never
+	 *  gets populated back, DPCI always does, so this doesn't clear DPCI on begin the way
+	 *  dpciFields.onBeforeResolve clears UPC). */
+	const upcFields = useUpcField<PARItemLookup>({
+		fetch: useCallback(
+			(upc) => apiFetch<PARItemLookup>(`/api/items/upc/${encodeURIComponent(upc)}`, token!),
+			[token]
+		),
+		onBeforeResolve: useCallback(() => {
+			resetToNumpad();
+		}, [resetToNumpad]),
+		onResolved: useCallback(
+			(data) => {
+				setItem(data);
+				dpciFields.setFromDpci(data.dpci);
+				clearMessage(); // issue #95 — clears a stale error from a prior failed attempt
+				focusVcpRef.current();
+			},
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+			[setItem, clearMessage]
+		),
+		onNotFound: useCallback(() => {
+			showError('UPC not found');
+		}, [showError]),
+	});
+	useEffect(() => {
+		clearUpcFieldRef.current = upcFields.clear;
+	});
 
-  // Expiration Date — shared Month/Day/Year chain (Feature 10 / issue #163, extracted
-  // from PAR's own original implementation, which is now the canonical one PII also uses)
-  // — see useExpirationDateFields.ts's own doc for why (a real, direct bug report about
-  // stale Month/Day values). `checkTooSoon` restores PAR's own additional client-side
-  // "at least 1 month out" pre-check (PII intentionally omits this, relying on the
-  // server's confirm-popup round trip instead). `onComplete` restores PAR's own
-  // screen-wide auto-advance to Location once Year commits.
-  const expirationFields = useExpirationDateFields({
-    onChange: setExpirationDate,
-    checkTooSoon: true,
-    onTooSoonChange: setExpirationInvalid,
-    onComplete: () => {
-      resetToNumpad();
-      setTimeout(() => setLocationAutoFocus(true), 50);
-    },
-  });
-  const {
-    monthField, dayField, yearField, monthInvalid, dayInvalid,
-    focusMonthField, focusDayField, focusYearField,
-  } = expirationFields;
+	// Expiration Date — shared Month/Day/Year chain (Feature 10 / issue #163, extracted
+	// from PAR's own original implementation, which is now the canonical one PII also uses)
+	// — see useExpirationDateFields.ts's own doc for why (a real, direct bug report about
+	// stale Month/Day values). `checkTooSoon` restores PAR's own additional client-side
+	// "at least 1 month out" pre-check (PII intentionally omits this, relying on the
+	// server's confirm-popup round trip instead). `onComplete` restores PAR's own
+	// screen-wide auto-advance to Location once Year commits.
+	const expirationFields = useExpirationDateFields({
+		onChange: setExpirationDate,
+		checkTooSoon: true,
+		onTooSoonChange: setExpirationInvalid,
+		onComplete: () => {
+			resetToNumpad();
+			setTimeout(() => setLocationAutoFocus(true), 50);
+		},
+	});
+	const {
+		monthField,
+		dayField,
+		yearField,
+		monthInvalid,
+		dayInvalid,
+		focusMonthField,
+		focusDayField,
+		focusYearField,
+	} = expirationFields;
 
-  // ── Row 2: VCP / SSP (shared component — issue #165) ───────────────────────
-  const vcpSspRef = useRef<VcpSspFieldsHandle>(null);
-  const [vcpSspState, setVcpSspState] = useState({ vcpValue: '', sspValue: '', sspPerCarton: null as number | null, invalid: false });
-  const [sizeValue, setSizeValue] = useState('');
-  const sizeFieldRef = useRef<CodePickerFieldHandle>(null);
-  const locRef = useRef<LocationEntryFieldsHandle>(null);
+	// ── Row 2: VCP / SSP (shared component — issue #165) ───────────────────────
+	const vcpSspRef = useRef<VcpSspFieldsHandle>(null);
+	const [vcpSspState, setVcpSspState] = useState({
+		vcpValue: '',
+		sspValue: '',
+		sspPerCarton: null as number | null,
+		invalid: false,
+	});
+	const [sizeValue, setSizeValue] = useState('');
+	const sizeFieldRef = useRef<CodePickerFieldHandle>(null);
+	const locRef = useRef<LocationEntryFieldsHandle>(null);
 
-  const vcpNum = vcpSspState.vcpValue ? parseInt(vcpSspState.vcpValue, 10) : NaN;
-  const sspNum = vcpSspState.sspValue ? parseInt(vcpSspState.sspValue, 10) : NaN;
-  const sspPerCarton = vcpSspState.sspPerCarton;
+	const vcpNum = vcpSspState.vcpValue ? parseInt(vcpSspState.vcpValue, 10) : NaN;
+	const sspNum = vcpSspState.sspValue ? parseInt(vcpSspState.sspValue, 10) : NaN;
+	const sspPerCarton = vcpSspState.sspPerCarton;
 
-  function handleSizeChange(v: string) {
-    setSizeValue(v);
-    if (mode === 'single') setTimeout(() => focusCartonsRef.current(), 50);
-  }
+	function handleSizeChange(v: string) {
+		setSizeValue(v);
+		if (mode === 'single') setTimeout(() => focusCartonsRef.current(), 50);
+	}
 
-  useEffect(() => { focusVcpRef.current = () => vcpSspRef.current?.focusVcp(); });
+	useEffect(() => {
+		focusVcpRef.current = () => vcpSspRef.current?.focusVcp();
+	});
 
-  // ── Row 3: Unit Entry (Single / Multiple Pallet) ────────────────────────────
-  const [mode, setMode] = useState<Mode>('single');
+	// ── Row 3: Unit Entry (Single / Multiple Pallet) ────────────────────────────
+	const [mode, setMode] = useState<Mode>('single');
 
-  // 3a. Single Pallet
-  const cartonsField = useNumpadField();
-  const sspsRef = useRef<LooseSspsFieldHandle>(null);
-  const [sspsState, setSspsState] = useState({ value: '', invalid: false });
+	// 3a. Single Pallet
+	const cartonsField = useNumpadField();
+	const sspsRef = useRef<LooseSspsFieldHandle>(null);
+	const [sspsState, setSspsState] = useState({ value: '', invalid: false });
 
-  // 3b. Multiple Pallets
-  const fullPalletsField = useNumpadField();
-  const cartonsPerPalletField = useNumpadField();
-  const partialCartonsField = useNumpadField();
-  const partialSspsRef = useRef<LooseSspsFieldHandle>(null);
-  const [partialSspsState, setPartialSspsState] = useState({ value: '', invalid: false });
+	// 3b. Multiple Pallets
+	const fullPalletsField = useNumpadField();
+	const cartonsPerPalletField = useNumpadField();
+	const partialCartonsField = useNumpadField();
+	const partialSspsRef = useRef<LooseSspsFieldHandle>(null);
+	const [partialSspsState, setPartialSspsState] = useState({ value: '', invalid: false });
 
-  function handleCartonsConfirm(value: string) {
-    cartonsField.set(value.trim());
-    setTimeout(() => sspsRef.current?.focus(), 50);
-  }
+	function handleCartonsConfirm(value: string) {
+		cartonsField.set(value.trim());
+		setTimeout(() => sspsRef.current?.focus(), 50);
+	}
 
-  function focusCartons() { cartonsField.focus(handleCartonsConfirm); }
-  useEffect(() => { focusCartonsRef.current = focusCartons; });
+	function focusCartons() {
+		cartonsField.focus(handleCartonsConfirm);
+	}
+	useEffect(() => {
+		focusCartonsRef.current = focusCartons;
+	});
 
-  const focusFullPallets = useCallback(() => fullPalletsField.focus((v) => { fullPalletsField.set(v.trim()); resetToNumpad(); }), [fullPalletsField, resetToNumpad]);
-  const focusCartonsPerPallet = useCallback(() => cartonsPerPalletField.focus((v) => { cartonsPerPalletField.set(v.trim()); resetToNumpad(); }), [cartonsPerPalletField, resetToNumpad]);
-  const focusPartialCartons = useCallback(() => partialCartonsField.focus((v) => { partialCartonsField.set(v.trim()); resetToNumpad(); }), [partialCartonsField, resetToNumpad]);
+	const focusFullPallets = useCallback(
+		() =>
+			fullPalletsField.focus((v) => {
+				fullPalletsField.set(v.trim());
+				resetToNumpad();
+			}),
+		[fullPalletsField, resetToNumpad]
+	);
+	const focusCartonsPerPallet = useCallback(
+		() =>
+			cartonsPerPalletField.focus((v) => {
+				cartonsPerPalletField.set(v.trim());
+				resetToNumpad();
+			}),
+		[cartonsPerPalletField, resetToNumpad]
+	);
+	const focusPartialCartons = useCallback(
+		() =>
+			partialCartonsField.focus((v) => {
+				partialCartonsField.set(v.trim());
+				resetToNumpad();
+			}),
+		[partialCartonsField, resetToNumpad]
+	);
 
+	// ── Row 4: Summary (derived, read-only) ─────────────────────────────────────
+	const cartonsNum = cartonsField.value ? parseInt(cartonsField.value, 10) : 0;
+	const sspsNum = sspsState.value ? parseInt(sspsState.value, 10) : 0;
+	const totalSspsSingle = sspPerCarton != null ? cartonsNum * sspPerCarton + sspsNum : null;
 
-  // ── Row 4: Summary (derived, read-only) ─────────────────────────────────────
-  const cartonsNum = cartonsField.value ? parseInt(cartonsField.value, 10) : 0;
-  const sspsNum = sspsState.value ? parseInt(sspsState.value, 10) : 0;
-  const totalSspsSingle = sspPerCarton != null ? cartonsNum * sspPerCarton + sspsNum : null;
+	const fullPalletsNum = fullPalletsField.value ? parseInt(fullPalletsField.value, 10) : 0;
+	const cartonsPerPalletNum = cartonsPerPalletField.value
+		? parseInt(cartonsPerPalletField.value, 10)
+		: 0;
+	const partialCartonsNum = partialCartonsField.value ? parseInt(partialCartonsField.value, 10) : 0;
+	const partialSspsNum = partialSspsState.value ? parseInt(partialSspsState.value, 10) : 0;
+	const totalCartonsMulti = fullPalletsNum * cartonsPerPalletNum + partialCartonsNum;
+	const totalSspsMulti =
+		sspPerCarton != null ? totalCartonsMulti * sspPerCarton + partialSspsNum : null;
 
-  const fullPalletsNum = fullPalletsField.value ? parseInt(fullPalletsField.value, 10) : 0;
-  const cartonsPerPalletNum = cartonsPerPalletField.value ? parseInt(cartonsPerPalletField.value, 10) : 0;
-  const partialCartonsNum = partialCartonsField.value ? parseInt(partialCartonsField.value, 10) : 0;
-  const partialSspsNum = partialSspsState.value ? parseInt(partialSspsState.value, 10) : 0;
-  const totalCartonsMulti = fullPalletsNum * cartonsPerPalletNum + partialCartonsNum;
-  const totalSspsMulti = sspPerCarton != null ? totalCartonsMulti * sspPerCarton + partialSspsNum : null;
+	// ── Row 5: Location (Single Pallet mode only) ───────────────────────────────
+	const [location, setLocation] = useState('');
+	// locationInvalid means "Level doesn't exist within this Aisle+Bin" specifically (the
+	// full 3-box resolution, still owned here — see checkLocation below) — passed to
+	// LocationEntryFields' levelInvalid prop below. aisleInvalid/binInvalid (v1.6.11; moved
+	// into LocationEntryFields' own internal ownership by issue #162) are each box's own
+	// progressive existence check, fired the moment that box completes rather than waiting
+	// for the whole chain — direct instruction: "When Aisle is entered, should validate the
+	// Aisle exists, and Bin should validate the Bin exists within the aisle (if entered)...
+	// if a single box is invalid, it should be highlighted." The checks themselves now run
+	// inside LocationEntryFields (via its `checkAisle`/`checkAisleBin` props below); these
+	// two states are just this screen's own mirror of that internal result (via
+	// `onAisleValidityChange`/`onBinValidityChange`), needed for `checkLocation`'s guard and
+	// the render wash below — the same "component owns the check, screen mirrors the
+	// boolean for its own side effects" shape `useCodePickerField`'s `onValidityChange`
+	// already established. Each box washes independently (no whole-group wash, which also
+	// fixes the group wash extending past the last box — nothing to extend once the wash
+	// lives on each box instead of a wrapper around all three).
+	const [locationInvalid, setLocationInvalid] = useState(false);
+	const [aisleInvalid, setAisleInvalid] = useState(false);
+	const [binInvalid, setBinInvalid] = useState(false);
+	const [locationStatusInfo, setLocationStatusInfo] = useState<LocationStatusInfo | null>(null);
+	// Reset every time a new location resolves — the worker must re-acknowledge the warning
+	// popup for each distinct location, not just once per screen visit.
+	const [locationStatusConfirmed, setLocationStatusConfirmed] = useState(false);
+	const [locationWarningPending, setLocationWarningPending] = useState(false);
+	// locationAutoFocus itself is declared near the top of the component (see its own
+	// comment there for why) — flipping it false→true re-triggers LocationEntryFields' own
+	// existing `autoFocus` mount effect (its dependency array already includes `autoFocus`),
+	// focusing its Aisle box without needing any new imperative plumbing into that shared
+	// component. Reset to false by clearForm() so the next pallet's flow can trigger it
+	// fresh (false→true) again.
 
-  // ── Row 5: Location (Single Pallet mode only) ───────────────────────────────
-  const [location, setLocation] = useState('');
-  // locationInvalid means "Level doesn't exist within this Aisle+Bin" specifically (the
-  // full 3-box resolution, still owned here — see checkLocation below) — passed to
-  // LocationEntryFields' levelInvalid prop below. aisleInvalid/binInvalid (v1.6.11; moved
-  // into LocationEntryFields' own internal ownership by issue #162) are each box's own
-  // progressive existence check, fired the moment that box completes rather than waiting
-  // for the whole chain — direct instruction: "When Aisle is entered, should validate the
-  // Aisle exists, and Bin should validate the Bin exists within the aisle (if entered)...
-  // if a single box is invalid, it should be highlighted." The checks themselves now run
-  // inside LocationEntryFields (via its `checkAisle`/`checkAisleBin` props below); these
-  // two states are just this screen's own mirror of that internal result (via
-  // `onAisleValidityChange`/`onBinValidityChange`), needed for `checkLocation`'s guard and
-  // the render wash below — the same "component owns the check, screen mirrors the
-  // boolean for its own side effects" shape `useCodePickerField`'s `onValidityChange`
-  // already established. Each box washes independently (no whole-group wash, which also
-  // fixes the group wash extending past the last box — nothing to extend once the wash
-  // lives on each box instead of a wrapper around all three).
-  const [locationInvalid, setLocationInvalid] = useState(false);
-  const [aisleInvalid, setAisleInvalid] = useState(false);
-  const [binInvalid, setBinInvalid] = useState(false);
-  const [locationStatusInfo, setLocationStatusInfo] = useState<LocationStatusInfo | null>(null);
-  // Reset every time a new location resolves — the worker must re-acknowledge the warning
-  // popup for each distinct location, not just once per screen visit.
-  const [locationStatusConfirmed, setLocationStatusConfirmed] = useState(false);
-  const [locationWarningPending, setLocationWarningPending] = useState(false);
-  // locationAutoFocus itself is declared near the top of the component (see its own
-  // comment there for why) — flipping it false→true re-triggers LocationEntryFields' own
-  // existing `autoFocus` mount effect (its dependency array already includes `autoFocus`),
-  // focusing its Aisle box without needing any new imperative plumbing into that shared
-  // component. Reset to false by clearForm() so the next pallet's flow can trigger it
-  // fresh (false→true) again.
+	/** Live existence + status/hold/contraction check, direct instruction — fires once all
+	 *  three Location boxes are complete, mirroring DPCI's own existence-check effect
+	 *  rather than waiting until submit. Occupied/held/contracted locations are not
+	 *  rejected outright (see below) — only "not found" blocks Create Pallet. Skipped
+	 *  entirely when Aisle or Bin is already known invalid (via `LocationEntryFields`' own
+	 *  internal check, issue #162 — mirrored into `aisleInvalid`/`binInvalid` below through
+	 *  its `onAisleValidityChange`/`onBinValidityChange` callbacks) — Level "not existing"
+	 *  in an Aisle/Bin that itself doesn't exist isn't a separate, independently-wrong fact,
+	 *  and only the top-level field actually at fault should wash (direct instruction). */
+	const checkLocation = useCallback(
+		async (id: string) => {
+			if (aisleInvalid || binInvalid) return;
+			try {
+				const data = await apiFetch<LocationStatusInfo>(`/api/locations/${id}`, token!);
+				setLocationInvalid(false);
+				setLocationStatusInfo(data);
+				clearMessage(); // issue #95 — clears a stale error from a prior failed attempt
+			} catch {
+				setLocationInvalid(true);
+				setLocationStatusInfo(null);
+				setMessage({ type: 'error', text: 'Location not found' });
+			}
+		},
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[token, aisleInvalid, binInvalid]
+	);
 
-  /** Live existence + status/hold/contraction check, direct instruction — fires once all
-   *  three Location boxes are complete, mirroring DPCI's own existence-check effect
-   *  rather than waiting until submit. Occupied/held/contracted locations are not
-   *  rejected outright (see below) — only "not found" blocks Create Pallet. Skipped
-   *  entirely when Aisle or Bin is already known invalid (via `LocationEntryFields`' own
-   *  internal check, issue #162 — mirrored into `aisleInvalid`/`binInvalid` below through
-   *  its `onAisleValidityChange`/`onBinValidityChange` callbacks) — Level "not existing"
-   *  in an Aisle/Bin that itself doesn't exist isn't a separate, independently-wrong fact,
-   *  and only the top-level field actually at fault should wash (direct instruction). */
-  const checkLocation = useCallback(async (id: string) => {
-    if (aisleInvalid || binInvalid) return;
-    try {
-      const data = await apiFetch<LocationStatusInfo>(`/api/locations/${id}`, token!);
-      setLocationInvalid(false);
-      setLocationStatusInfo(data);
-      clearMessage(); // issue #95 — clears a stale error from a prior failed attempt
-    } catch {
-      setLocationInvalid(true);
-      setLocationStatusInfo(null);
-      setMessage({ type: 'error', text: 'Location not found' });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, aisleInvalid, binInvalid]);
+	const handleLocationResolved = useCallback(
+		(v: string) => {
+			setLocation(v);
+			setLocationStatusConfirmed(false);
+			void checkLocation(v);
+			// LocationEntryFields calls its own hidePanel() once the third box resolves — reopen
+			// the numpad right after so it stays visible per this screen's persistent-panel rule,
+			// without needing to modify that shared component.
+			showNumpad();
+		},
+		[checkLocation, showNumpad]
+	);
 
-  const handleLocationResolved = useCallback((v: string) => {
-    setLocation(v);
-    setLocationStatusConfirmed(false);
-    void checkLocation(v);
-    // LocationEntryFields calls its own hidePanel() once the third box resolves — reopen
-    // the numpad right after so it stays visible per this screen's persistent-panel rule,
-    // without needing to modify that shared component.
-    showNumpad();
-  }, [checkLocation, showNumpad]);
+	/** Aisle box's own progressive check (v1.6.11), now owned by LocationEntryFields itself
+	 *  (issue #162) — this screen just supplies the fetch. */
+	const checkAisle = useCallback((aisle: string) => fetchAisleExists(token!, aisle), [token]);
+	/** Bin box's own progressive check (v1.6.11), reusing `getLocation`'s existing 6-digit
+	 *  (Aisle+Bin, level-agnostic) lookup — same reasoning as before, now owned by
+	 *  LocationEntryFields itself (issue #162). */
+	const checkAisleBin = useCallback(
+		(aisle: string, bin: string) => apiFetch(`/api/locations/${aisle}${bin}`, token!),
+		[token]
+	);
 
-  /** Aisle box's own progressive check (v1.6.11), now owned by LocationEntryFields itself
-   *  (issue #162) — this screen just supplies the fetch. */
-  const checkAisle = useCallback((aisle: string) => fetchAisleExists(token!, aisle), [token]);
-  /** Bin box's own progressive check (v1.6.11), reusing `getLocation`'s existing 6-digit
-   *  (Aisle+Bin, level-agnostic) lookup — same reasoning as before, now owned by
-   *  LocationEntryFields itself (issue #162). */
-  const checkAisleBin = useCallback((aisle: string, bin: string) => apiFetch(`/api/locations/${aisle}${bin}`, token!), [token]);
+	// Occupied (status !== EMPTY), on hold, or contracted — the pallet being reinstated is
+	// very likely physically sitting here already, so this warns-then-allows rather than
+	// blocking outright (direct instruction, a deliberate departure from a normal put).
+	// Storage Code mismatch (v1.7.0, direct instruction — "type check the storage code of
+	// the location vs. the DPCI... a warning popup should come up") reuses this same
+	// warn-then-allow flow rather than a separate dialog, since it's the same shape of
+	// decision ("this looks wrong, but continue anyway?"), just a different reason.
+	// The reasons come from the shared location acceptance policy (#212), the same rule the
+	// API's reinstatePallet enforces (HOLD_OUT doesn't count; storage mismatch does).
+	const reinstateWarnings =
+		locationStatusInfo != null
+			? reinstateReasons(locationStatusInfo, item?.storageCode ?? null)
+			: [];
+	const storageMismatch = reinstateWarnings.includes('STORAGE_MISMATCH');
+	const locationNeedsWarning = reinstateWarnings.length > 0;
 
-  // Occupied (status !== EMPTY), on hold, or contracted — the pallet being reinstated is
-  // very likely physically sitting here already, so this warns-then-allows rather than
-  // blocking outright (direct instruction, a deliberate departure from a normal put).
-  // Storage Code mismatch (v1.7.0, direct instruction — "type check the storage code of
-  // the location vs. the DPCI... a warning popup should come up") reuses this same
-  // warn-then-allow flow rather than a separate dialog, since it's the same shape of
-  // decision ("this looks wrong, but continue anyway?"), just a different reason.
-  // The reasons come from the shared location acceptance policy (#212), the same rule the
-  // API's reinstatePallet enforces (HOLD_OUT doesn't count; storage mismatch does).
-  const reinstateWarnings = locationStatusInfo != null ? reinstateReasons(locationStatusInfo, item?.storageCode ?? null) : [];
-  const storageMismatch = reinstateWarnings.includes('STORAGE_MISMATCH');
-  const locationNeedsWarning = reinstateWarnings.length > 0;
+	/** Builds the specific warning copy for whichever condition(s) actually apply, so the
+	 *  worker knows exactly what they're overriding before confirming. Status/hold/
+	 *  contraction reasons share one sentence ("may already be physically here"); a Storage
+	 *  Code mismatch gets its own, since that reasoning doesn't apply to it — an otherwise
+	 *  perfectly empty, clear location can still be the wrong storage type. */
+	function locationWarningMessage(): string {
+		if (!locationStatusInfo) return '';
+		const statusReasons: string[] = [];
+		if (locationStatusInfo.status !== 'EMPTY')
+			statusReasons.push(`currently ${locationStatusInfo.status}`);
+		if (reinstateWarnings.includes('ON_HOLD') && locationStatusInfo.holdCategory)
+			statusReasons.push(`on ${HOLD_LABELS[locationStatusInfo.holdCategory].name}`);
+		if (locationStatusInfo.contraction) statusReasons.push('under Contraction');
 
-  /** Builds the specific warning copy for whichever condition(s) actually apply, so the
-   *  worker knows exactly what they're overriding before confirming. Status/hold/
-   *  contraction reasons share one sentence ("may already be physically here"); a Storage
-   *  Code mismatch gets its own, since that reasoning doesn't apply to it — an otherwise
-   *  perfectly empty, clear location can still be the wrong storage type. */
-  function locationWarningMessage(): string {
-    if (!locationStatusInfo) return '';
-    const statusReasons: string[] = [];
-    if (locationStatusInfo.status !== 'EMPTY') statusReasons.push(`currently ${locationStatusInfo.status}`);
-    if (reinstateWarnings.includes('ON_HOLD') && locationStatusInfo.holdCategory) statusReasons.push(`on ${HOLD_LABELS[locationStatusInfo.holdCategory].name}`);
-    if (locationStatusInfo.contraction) statusReasons.push('under Contraction');
+		const sentences: string[] = [];
+		if (statusReasons.length > 0) {
+			sentences.push(
+				`Location ${fmtLocation(location)} is ${statusReasons.join(' and ')} — the pallet may already be physically here`
+			);
+		}
+		if (storageMismatch) {
+			sentences.push(
+				`Location ${fmtLocation(location)} is Storage Code ${locationStatusInfo.storageCode}, but this item is ${item!.storageCode}`
+			);
+		}
+		return `${sentences.join('. ')}. Continue anyway?`;
+	}
 
-    const sentences: string[] = [];
-    if (statusReasons.length > 0) {
-      sentences.push(`Location ${fmtLocation(location)} is ${statusReasons.join(' and ')} — the pallet may already be physically here`);
-    }
-    if (storageMismatch) {
-      sentences.push(`Location ${fmtLocation(location)} is Storage Code ${locationStatusInfo.storageCode}, but this item is ${item!.storageCode}`);
-    }
-    return `${sentences.join('. ')}. Continue anyway?`;
-  }
+	/** Reason-specific title for the Confirm Location popup (#122), replacing the generic
+	 *  "Confirm Location" for every case. `locationNeedsWarning`'s checks aren't mutually
+	 *  exclusive — a location can be on hold, under Contraction, occupied, and the wrong
+	 *  Storage Code all at once — so this picks one title by priority order rather than
+	 *  trying to represent every applicable reason in the title (the message body below it
+	 *  already lists all of them via locationWarningMessage). Priority, most operationally
+	 *  severe first: Hold > Contraction > Occupied > Wrong Storage Code — a hold or
+	 *  contraction is a warehouse-level restriction on the location itself, more consequential
+	 *  than either a plain occupancy conflict or the item simply mapping to the wrong type. */
+	function locationWarningTitle(): string {
+		if (!locationStatusInfo) return 'Confirm Location';
+		if (reinstateWarnings.includes('ON_HOLD') && locationStatusInfo.holdCategory)
+			return `Location On ${HOLD_LABELS[locationStatusInfo.holdCategory].name}`;
+		if (locationStatusInfo.contraction) return 'Location On Contraction';
+		if (locationStatusInfo.status !== 'EMPTY') return 'Location Occupied';
+		if (storageMismatch) return 'Incorrect Storage Code';
+		return 'Confirm Location';
+	}
 
-  /** Reason-specific title for the Confirm Location popup (#122), replacing the generic
-   *  "Confirm Location" for every case. `locationNeedsWarning`'s checks aren't mutually
-   *  exclusive — a location can be on hold, under Contraction, occupied, and the wrong
-   *  Storage Code all at once — so this picks one title by priority order rather than
-   *  trying to represent every applicable reason in the title (the message body below it
-   *  already lists all of them via locationWarningMessage). Priority, most operationally
-   *  severe first: Hold > Contraction > Occupied > Wrong Storage Code — a hold or
-   *  contraction is a warehouse-level restriction on the location itself, more consequential
-   *  than either a plain occupancy conflict or the item simply mapping to the wrong type. */
-  function locationWarningTitle(): string {
-    if (!locationStatusInfo) return 'Confirm Location';
-    if (reinstateWarnings.includes('ON_HOLD') && locationStatusInfo.holdCategory) return `Location On ${HOLD_LABELS[locationStatusInfo.holdCategory].name}`;
-    if (locationStatusInfo.contraction) return 'Location On Contraction';
-    if (locationStatusInfo.status !== 'EMPTY') return 'Location Occupied';
-    if (storageMismatch) return 'Incorrect Storage Code';
-    return 'Confirm Location';
-  }
+	// ── Submit ───────────────────────────────────────────────────────────────────
+	const [confirming, setConfirming] = useState(false);
+	const [submitting, setSubmitting] = useState(false);
+	// Reinstate Log (v1.7.0, direct instruction) — session-local, right column, matching
+	// PIP's Pull History / MNP's Put History convention. Not persisted across navigation
+	// (same as those), since it's a same-visit convenience log, not app state.
+	const [history, setHistory] = useState<ReinstateHistoryEntry[]>([]);
 
-  // ── Submit ───────────────────────────────────────────────────────────────────
-  const [confirming, setConfirming] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  // Reinstate Log (v1.7.0, direct instruction) — session-local, right column, matching
-  // PIP's Pull History / MNP's Put History convention. Not persisted across navigation
-  // (same as those), since it's a same-visit convenience log, not app state.
-  const [history, setHistory] = useState<ReinstateHistoryEntry[]>([]);
+	const hasPartial = mode === 'multiple' && (partialCartonsNum > 0 || partialSspsNum > 0);
+	// Bugfix (v1.6.11, 2026-07-20): a worker can tap directly into any box of the Month/Day/
+	// Year chain, skipping ahead — e.g. Month → Year, never visiting Day. handleYearConfirm
+	// composes `expirationDate` from whatever Month/Day currently hold with no check that
+	// they're actually complete, so a skipped Day (or a Month/Day left mid-typed) could reach
+	// Year and compose a malformed value like "2028-24-" that nothing else was blocking on —
+	// monthInvalid/dayInvalid only reflect a box that was *fully entered and wrong*, not one
+	// that was *never entered*. Re-derived directly from each box's own live length (already
+	// current on every keystroke, no separate "commit" step needed) rather than trusting only
+	// the incrementally-tracked flags, so Create Pallet stays disabled whenever the group has
+	// been started but isn't actually all there.
+	const expirationBoxesTouched =
+		monthField.value.length > 0 || dayField.value.length > 0 || yearField.value.length > 0;
+	const expirationBoxesComplete =
+		monthField.value.length === 2 && dayField.value.length === 2 && yearField.value.length === 4;
+	const canSubmit =
+		item != null &&
+		printer !== '' &&
+		!printerInvalid &&
+		vcpSspState.vcpValue.trim() !== '' &&
+		vcpSspState.sspValue.trim() !== '' &&
+		!vcpSspState.invalid &&
+		(!item.requiresExpirationDate || expirationDate !== '') &&
+		!expirationInvalid &&
+		!monthInvalid &&
+		!dayInvalid &&
+		(!expirationBoxesTouched || expirationBoxesComplete) &&
+		(mode !== 'single' || !location || (!locationInvalid && !aisleInvalid && !binInvalid)) &&
+		// Size is mandatory unless a Location is entered (Single Pallet mode only — it
+		// inherits Size from there instead); Multiple Pallets mode can never target a
+		// Location at all, so Size is always required there (direct instruction).
+		((mode === 'single' && !!location) || sizeValue.trim() !== '') &&
+		(mode === 'single'
+			? // SSPs is optional (direct instruction — "if empty, it's 0"), matching Multiple
+				// mode's own Partial SSPs field, which already defaults empty to 0 (sspsNum's own
+				// derivation already treats a blank box as 0; this only removes the submit-blocking
+				// "must be non-empty" requirement).
+				cartonsField.value.trim() !== '' && !sspsState.invalid
+			: (fullPalletsNum > 0 || hasPartial) &&
+				!partialSspsState.invalid &&
+				(fullPalletsNum === 0 || cartonsPerPalletNum > 0));
 
-  const hasPartial = mode === 'multiple' && (partialCartonsNum > 0 || partialSspsNum > 0);
-  // Bugfix (v1.6.11, 2026-07-20): a worker can tap directly into any box of the Month/Day/
-  // Year chain, skipping ahead — e.g. Month → Year, never visiting Day. handleYearConfirm
-  // composes `expirationDate` from whatever Month/Day currently hold with no check that
-  // they're actually complete, so a skipped Day (or a Month/Day left mid-typed) could reach
-  // Year and compose a malformed value like "2028-24-" that nothing else was blocking on —
-  // monthInvalid/dayInvalid only reflect a box that was *fully entered and wrong*, not one
-  // that was *never entered*. Re-derived directly from each box's own live length (already
-  // current on every keystroke, no separate "commit" step needed) rather than trusting only
-  // the incrementally-tracked flags, so Create Pallet stays disabled whenever the group has
-  // been started but isn't actually all there.
-  const expirationBoxesTouched = monthField.value.length > 0 || dayField.value.length > 0 || yearField.value.length > 0;
-  const expirationBoxesComplete = monthField.value.length === 2 && dayField.value.length === 2 && yearField.value.length === 4;
-  const canSubmit =
-    item != null &&
-    printer !== '' && !printerInvalid &&
-    vcpSspState.vcpValue.trim() !== '' && vcpSspState.sspValue.trim() !== '' && !vcpSspState.invalid &&
-    (!item.requiresExpirationDate || expirationDate !== '') &&
-    !expirationInvalid && !monthInvalid && !dayInvalid &&
-    (!expirationBoxesTouched || expirationBoxesComplete) &&
-    (mode !== 'single' || !location || (!locationInvalid && !aisleInvalid && !binInvalid)) &&
-    // Size is mandatory unless a Location is entered (Single Pallet mode only — it
-    // inherits Size from there instead); Multiple Pallets mode can never target a
-    // Location at all, so Size is always required there (direct instruction).
-    ((mode === 'single' && !!location) || sizeValue.trim() !== '') &&
-    (mode === 'single'
-      // SSPs is optional (direct instruction — "if empty, it's 0"), matching Multiple
-      // mode's own Partial SSPs field, which already defaults empty to 0 (sspsNum's own
-      // derivation already treats a blank box as 0; this only removes the submit-blocking
-      // "must be non-empty" requirement).
-      ? cartonsField.value.trim() !== '' && !sspsState.invalid
-      : (fullPalletsNum > 0 || hasPartial) && !partialSspsState.invalid && (fullPalletsNum === 0 || cartonsPerPalletNum > 0));
+	/** Create Pallet: if the resolved location needs the warn-then-allow popup and hasn't
+	 *  been acknowledged yet for this specific location, show that first; otherwise go
+	 *  straight to the normal create-summary confirm dialog. */
+	function handleCreateClick() {
+		if (!canSubmit || submitting) return;
+		if (mode === 'single' && location && locationNeedsWarning && !locationStatusConfirmed) {
+			setLocationWarningPending(true);
+			return;
+		}
+		setConfirming(true);
+	}
 
-  /** Create Pallet: if the resolved location needs the warn-then-allow popup and hasn't
-   *  been acknowledged yet for this specific location, show that first; otherwise go
-   *  straight to the normal create-summary confirm dialog. */
-  function handleCreateClick() {
-    if (!canSubmit || submitting) return;
-    if (mode === 'single' && location && locationNeedsWarning && !locationStatusConfirmed) {
-      setLocationWarningPending(true);
-      return;
-    }
-    setConfirming(true);
-  }
+	/** Worker accepted the location-status warning — remember it for this location and
+	 *  proceed to the normal create-summary confirm dialog. */
+	function confirmLocationWarning() {
+		setLocationStatusConfirmed(true);
+		setLocationWarningPending(false);
+		setConfirming(true);
+	}
 
-  /** Worker accepted the location-status warning — remember it for this location and
-   *  proceed to the normal create-summary confirm dialog. */
-  function confirmLocationWarning() {
-    setLocationStatusConfirmed(true);
-    setLocationWarningPending(false);
-    setConfirming(true);
-  }
+	/** Resets every field to a blank form after a successful create. */
+	function clearForm() {
+		dpciFields.clear();
+		upcFields.clear();
+		setItem(null);
+		setExpirationDate('');
+		setExpirationInvalid(false);
+		expirationFields.clear();
+		vcpSspRef.current?.set('', '');
+		setVcpSspState({ vcpValue: '', sspValue: '', sspPerCarton: null, invalid: false });
+		setSizeValue('');
+		setMode('single');
+		cartonsField.clear();
+		sspsRef.current?.clear();
+		setSspsState({ value: '', invalid: false });
+		fullPalletsField.clear();
+		cartonsPerPalletField.clear();
+		partialCartonsField.clear();
+		partialSspsRef.current?.clear();
+		setPartialSspsState({ value: '', invalid: false });
+		setLocation('');
+		setLocationInvalid(false);
+		setAisleInvalid(false);
+		setBinInvalid(false);
+		setLocationStatusInfo(null);
+		setLocationStatusConfirmed(false);
+		setLocationAutoFocus(false);
+	}
 
-  /** Resets every field to a blank form after a successful create. */
-  function clearForm() {
-    dpciFields.clear();
-    upcFields.clear();
-    setItem(null);
-    setExpirationDate('');
-    setExpirationInvalid(false);
-    expirationFields.clear();
-    vcpSspRef.current?.set('', '');
-    setVcpSspState({ vcpValue: '', sspValue: '', sspPerCarton: null, invalid: false });
-    setSizeValue('');
-    setMode('single');
-    cartonsField.clear();
-    sspsRef.current?.clear();
-    setSspsState({ value: '', invalid: false });
-    fullPalletsField.clear();
-    cartonsPerPalletField.clear();
-    partialCartonsField.clear();
-    partialSspsRef.current?.clear();
-    setPartialSspsState({ value: '', invalid: false });
-    setLocation('');
-    setLocationInvalid(false);
-    setAisleInvalid(false);
-    setBinInvalid(false);
-    setLocationStatusInfo(null);
-    setLocationStatusConfirmed(false);
-    setLocationAutoFocus(false);
-  }
+	/** Actually submits POST /api/pallets/reinstate; confirmNearExpiration is only set on
+	 *  the resend after the worker accepts the within-3-months warning. */
+	async function doSubmit(confirmNearExpiration?: boolean) {
+		setSubmitting(true);
+		try {
+			const body: Record<string, unknown> = {
+				vcp: vcpNum,
+				ssp: sspNum,
+				mode,
+				expirationDate: expirationDate || null,
+			};
+			if (sizeValue) body.size = sizeValue;
+			if (confirmNearExpiration) body.confirmNearExpiration = true;
+			if (mode === 'single') {
+				body.cartons = cartonsNum;
+				body.ssps = sspsNum;
+				body.locationId = location || null;
+				if (location && locationStatusConfirmed) body.confirmLocationStatus = true;
+			} else {
+				body.fullPallets = fullPalletsNum;
+				body.cartonsPerPallet = cartonsPerPalletNum;
+				body.partialCartons = partialCartonsNum;
+				body.partialSsps = partialSspsNum;
+			}
+			if (dpciDigits.length === 9 && !upcFields.upcInvalid) body.dpci = dpciDigits;
+			else if (upcFields.field.value) body.upc = upcFields.field.value;
+			else body.dpci = dpciDigits;
 
-  /** Actually submits POST /api/pallets/reinstate; confirmNearExpiration is only set on
-   *  the resend after the worker accepts the within-3-months warning. */
-  async function doSubmit(confirmNearExpiration?: boolean) {
-    setSubmitting(true);
-    try {
-      const body: Record<string, unknown> = {
-        vcp: vcpNum, ssp: sspNum, mode,
-        expirationDate: expirationDate || null,
-      };
-      if (sizeValue) body.size = sizeValue;
-      if (confirmNearExpiration) body.confirmNearExpiration = true;
-      if (mode === 'single') {
-        body.cartons = cartonsNum;
-        body.ssps = sspsNum;
-        body.locationId = location || null;
-        if (location && locationStatusConfirmed) body.confirmLocationStatus = true;
-      } else {
-        body.fullPallets = fullPalletsNum;
-        body.cartonsPerPallet = cartonsPerPalletNum;
-        body.partialCartons = partialCartonsNum;
-        body.partialSsps = partialSspsNum;
-      }
-      if (dpciDigits.length === 9 && !upcFields.upcInvalid) body.dpci = dpciDigits;
-      else if (upcFields.field.value) body.upc = upcFields.field.value;
-      else body.dpci = dpciDigits;
+			const result = await apiFetch<ReinstateResult>('/api/pallets/reinstate', token!, {
+				method: 'POST',
+				body: JSON.stringify(body),
+			});
 
-      const result = await apiFetch<ReinstateResult>('/api/pallets/reinstate', token!, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+			playAlert('info');
+			const first = result.pallets[0];
+			const text =
+				result.pallets.length === 1
+					? first.locationId
+						? `Pallet ${first.palletId} created — stored at ${fmtLocation(first.locationId)}`
+						: `Pallet ${first.palletId} created — PUT_PENDING`
+					: `${result.pallets.length} pallets created — PUT_PENDING`;
+			setMessage({ type: 'success', text });
+			// Reinstate Log (v1.7.0, direct instruction — "create a log for reinstates similar
+			// to other screens") — one entry per pallet actually created (a Multiple Pallets
+			// create can produce several at once, each with its own distinct Pallet ID), read
+			// before clearForm() resets `item` to null.
+			const dpci = item!.dpci;
+			const now = new Date();
+			setHistory((h) => [
+				...result.pallets.map((p) => ({
+					key: p.palletId,
+					palletId: p.palletId,
+					dpci,
+					cartons: p.cartons,
+					locationId: p.locationId,
+					timestamp: now,
+				})),
+				...h,
+			]);
+			setExpirationConfirmPending(false);
+			setConfirming(false);
+			clearForm();
+		} catch (err) {
+			const code = err instanceof Error ? err.message : '';
+			if (code === 'EXPIRATION_NEEDS_CONFIRM') {
+				setExpirationConfirmPending(true);
+				return;
+			}
+			// Shouldn't normally trigger — the client already pre-checks and shows the warning
+			// dialog before ever submitting — but kept as a safety net for a stale live-check
+			// (e.g. the location's status changed after it was fetched but before Confirm).
+			if (code === 'LOCATION_NEEDS_CONFIRM') {
+				setLocationWarningPending(true);
+				return;
+			}
+			playAlert('error');
+			setConfirming(false);
+			if (code === 'DPCI_NOT_FOUND') {
+				dpciFields.markInvalid();
+				setMessage({ type: 'error', text: 'DPCI not found' });
+			} else if (code === 'UPC_NOT_FOUND') {
+				upcFields.markInvalid();
+				setMessage({ type: 'error', text: 'UPC not found' });
+			} else if (code === 'LOCATION_NOT_FOUND') {
+				setLocationInvalid(true);
+				setMessage({ type: 'error', text: 'Location not found' });
+			} else if (code === 'NOT_FOR_STORAGE') {
+				// Carved out in desktop Location Setup (#143) — nothing can be reinstated there.
+				setLocationInvalid(true);
+				setMessage({
+					type: 'error',
+					text: 'Location is Not For Storage — choose another location',
+				});
+			} else if (code === 'INVALID_VCP_SSP_RATIO') {
+				vcpSspRef.current?.markInvalid();
+				setMessage({ type: 'error', text: 'SSP must divide evenly into VCP' });
+			} else if (code === 'SSPS_EXCEED_CARTON') {
+				if (mode === 'single') sspsRef.current?.markInvalid();
+				else partialSspsRef.current?.markInvalid();
+				setMessage({
+					type: 'error',
+					text: `SSPs must be less than a full carton (${sspPerCarton ?? '?'} per carton)`,
+				});
+			} else if (code === 'EXPIRATION_TOO_SOON') {
+				setExpirationInvalid(true);
+				setMessage({ type: 'error', text: 'Expiration Date must be at least 1 month out' });
+			} else if (code === 'EXPIRATION_REQUIRED') {
+				setExpirationInvalid(true);
+				setMessage({ type: 'error', text: 'Expiration Date is required for this item' });
+			} else if (code === 'INVALID_INPUT') {
+				// Defense-in-depth (v1.6.11, 2026-07-20) — the client-side completeness checks
+				// above (canSubmit's own expirationBoxesTouched/Complete, DPCI/Location's own
+				// resolve-gated state) should mean this never actually fires in practice, but a
+				// bare "Create failed" here would otherwise give the worker zero information that
+				// something specific (not just "try again") was actually wrong with what they
+				// entered — this at least names the category.
+				setMessage({
+					type: 'error',
+					text: 'Some entered values are invalid — check every field and try again',
+				});
+			} else {
+				setMessage({ type: 'error', text: 'Create failed — please try again' });
+			}
+		} finally {
+			setSubmitting(false);
+		}
+	}
 
-      playAlert('info');
-      const first = result.pallets[0];
-      const text = result.pallets.length === 1
-        ? (first.locationId
-          ? `Pallet ${first.palletId} created — stored at ${fmtLocation(first.locationId)}`
-          : `Pallet ${first.palletId} created — PUT_PENDING`)
-        : `${result.pallets.length} pallets created — PUT_PENDING`;
-      setMessage({ type: 'success', text });
-      // Reinstate Log (v1.7.0, direct instruction — "create a log for reinstates similar
-      // to other screens") — one entry per pallet actually created (a Multiple Pallets
-      // create can produce several at once, each with its own distinct Pallet ID), read
-      // before clearForm() resets `item` to null.
-      const dpci = item!.dpci;
-      const now = new Date();
-      setHistory((h) => [
-        ...result.pallets.map((p) => ({
-          key: p.palletId, palletId: p.palletId, dpci, cartons: p.cartons, locationId: p.locationId, timestamp: now,
-        })),
-        ...h,
-      ]);
-      setExpirationConfirmPending(false);
-      setConfirming(false);
-      clearForm();
-    } catch (err) {
-      const code = err instanceof Error ? err.message : '';
-      if (code === 'EXPIRATION_NEEDS_CONFIRM') {
-        setExpirationConfirmPending(true);
-        return;
-      }
-      // Shouldn't normally trigger — the client already pre-checks and shows the warning
-      // dialog before ever submitting — but kept as a safety net for a stale live-check
-      // (e.g. the location's status changed after it was fetched but before Confirm).
-      if (code === 'LOCATION_NEEDS_CONFIRM') {
-        setLocationWarningPending(true);
-        return;
-      }
-      playAlert('error');
-      setConfirming(false);
-      if (code === 'DPCI_NOT_FOUND') {
-        dpciFields.markInvalid();
-        setMessage({ type: 'error', text: 'DPCI not found' });
-      } else if (code === 'UPC_NOT_FOUND') {
-        upcFields.markInvalid();
-        setMessage({ type: 'error', text: 'UPC not found' });
-      } else if (code === 'LOCATION_NOT_FOUND') {
-        setLocationInvalid(true);
-        setMessage({ type: 'error', text: 'Location not found' });
-      } else if (code === 'NOT_FOR_STORAGE') {
-        // Carved out in desktop Location Setup (#143) — nothing can be reinstated there.
-        setLocationInvalid(true);
-        setMessage({ type: 'error', text: 'Location is Not For Storage — choose another location' });
-      } else if (code === 'INVALID_VCP_SSP_RATIO') {
-        vcpSspRef.current?.markInvalid();
-        setMessage({ type: 'error', text: 'SSP must divide evenly into VCP' });
-      } else if (code === 'SSPS_EXCEED_CARTON') {
-        if (mode === 'single') sspsRef.current?.markInvalid(); else partialSspsRef.current?.markInvalid();
-        setMessage({ type: 'error', text: `SSPs must be less than a full carton (${sspPerCarton ?? '?'} per carton)` });
-      } else if (code === 'EXPIRATION_TOO_SOON') {
-        setExpirationInvalid(true);
-        setMessage({ type: 'error', text: 'Expiration Date must be at least 1 month out' });
-      } else if (code === 'EXPIRATION_REQUIRED') {
-        setExpirationInvalid(true);
-        setMessage({ type: 'error', text: 'Expiration Date is required for this item' });
-      } else if (code === 'INVALID_INPUT') {
-        // Defense-in-depth (v1.6.11, 2026-07-20) — the client-side completeness checks
-        // above (canSubmit's own expirationBoxesTouched/Complete, DPCI/Location's own
-        // resolve-gated state) should mean this never actually fires in practice, but a
-        // bare "Create failed" here would otherwise give the worker zero information that
-        // something specific (not just "try again") was actually wrong with what they
-        // entered — this at least names the category.
-        setMessage({ type: 'error', text: 'Some entered values are invalid — check every field and try again' });
-      } else {
-        setMessage({ type: 'error', text: 'Create failed — please try again' });
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
+	/** Worker accepted the "expiration within 3 months" warning — resend with the confirm flag. */
+	function confirmNearExpirationAndSubmit() {
+		void doSubmit(true);
+	}
 
-  /** Worker accepted the "expiration within 3 months" warning — resend with the confirm flag. */
-  function confirmNearExpirationAndSubmit() {
-    void doSubmit(true);
-  }
+	// ── Demo buttons ──────────────────────────────────────────────────────────
 
-  // ── Demo buttons ──────────────────────────────────────────────────────────
+	// Location's own demo picker (Empty/Occupied/Invalid/Hold/Contraction/Wrong Storage
+	// Type) is retired — LocationEntryFields' `demoScanner` prop below now owns that
+	// registration internally (Feature 9, Phase 2), with "Wrong Storage Type" covered via
+	// its `demoItemStorageCode` escape hatch (only offered once an item is resolved).
 
-  // Location's own demo picker (Empty/Occupied/Invalid/Hold/Contraction/Wrong Storage
-  // Type) is retired — LocationEntryFields' `demoScanner` prop below now owns that
-  // registration internally (Feature 9, Phase 2), with "Wrong Storage Type" covered via
-  // its `demoItemStorageCode` escape hatch (only offered once an item is resolved).
+	/** Footer demo-button slot: DPCI/UPC's Feature 9 Demo Scanner (replaces the old
+	 *  DemoPicker-based "Valid/Valid w/ Expiration/Valid w/o Expiration/Invalid" pickers,
+	 *  one per identifier). A single group labeled "Item" (direct instruction) rather than
+	 *  two separate DPCI/UPC groups — PAR shows this unconditionally instead of gating on
+	 *  which of its two fields currently has focus, and 6 simultaneous buttons (3 each)
+	 *  would overflow the footer's fixed-height, non-wrapping row. Targets whichever field
+	 *  currently has focus, same "default to DPCI unless UPC is active" convention
+	 *  IID/ISI's own single-group footer already uses. */
+	const demoSlot = useMemo(
+		() =>
+			upcFields.field.isActive ? (
+				<ItemDemoScannerBar idType="upc" onFill={upcFields.loadUpc} label="Item" />
+			) : (
+				<ItemDemoScannerBar idType="dpci" onFill={dpciFields.loadDpci} label="Item" />
+			),
+		[upcFields.field.isActive, upcFields.loadUpc, dpciFields.loadDpci]
+	);
 
-  /** Footer demo-button slot: DPCI/UPC's Feature 9 Demo Scanner (replaces the old
-   *  DemoPicker-based "Valid/Valid w/ Expiration/Valid w/o Expiration/Invalid" pickers,
-   *  one per identifier). A single group labeled "Item" (direct instruction) rather than
-   *  two separate DPCI/UPC groups — PAR shows this unconditionally instead of gating on
-   *  which of its two fields currently has focus, and 6 simultaneous buttons (3 each)
-   *  would overflow the footer's fixed-height, non-wrapping row. Targets whichever field
-   *  currently has focus, same "default to DPCI unless UPC is active" convention
-   *  IID/ISI's own single-group footer already uses. */
-  const demoSlot = useMemo(() => (
-    upcFields.field.isActive
-      ? <ItemDemoScannerBar idType="upc" onFill={upcFields.loadUpc} label="Item" />
-      : <ItemDemoScannerBar idType="dpci" onFill={dpciFields.loadDpci} label="Item" />
-  ), [upcFields.field.isActive, upcFields.loadUpc, dpciFields.loadDpci]);
+	useDemoSlot(isIM ? demoSlot : null);
 
-  useDemoSlot(isIM ? demoSlot : null);
+	// Pre-population via ?dpci= (IID's "Reinstate Pallet" hot button, IM+ only).
+	const dpciParam = searchParams.get('dpci');
+	useEffect(() => {
+		if (!dpciParam) return;
+		dpciFields.setFromDpci(dpciParam);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [dpciParam]);
 
-  // Pre-population via ?dpci= (IID's "Reinstate Pallet" hot button, IM+ only).
-  const dpciParam = searchParams.get('dpci');
-  useEffect(() => {
-    if (!dpciParam) return;
-    dpciFields.setFromDpci(dpciParam);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dpciParam]);
+	// ── Render ───────────────────────────────────────────────────────────────────
 
-  // ── Render ───────────────────────────────────────────────────────────────────
+	if (!isIM) {
+		return (
+			<div className="w-full h-full flex flex-col items-center justify-center gap-3 select-none">
+				<h2 className="font-ui text-[26px] font-semibold text-white">Access Denied</h2>
+				<p className="font-ui text-[17px] text-[#555]">
+					Pallet Reinstate requires Inventory Manager or higher.
+				</p>
+			</div>
+		);
+	}
 
-  if (!isIM) {
-    return (
-      <div className="w-full h-full flex flex-col items-center justify-center gap-3 select-none">
-        <h2 className="font-ui text-[26px] font-semibold text-white">Access Denied</h2>
-        <p className="font-ui text-[17px] text-[#555]">Pallet Reinstate requires Inventory Manager or higher.</p>
-      </div>
-    );
-  }
+	const dpciDisplay = `${deptField.value}-${classField.value}-${itemField.value}`;
 
-  const dpciDisplay = `${deptField.value}-${classField.value}-${itemField.value}`;
+	/** Create-summary confirm dialog content (v1.6.11 revised, direct instruction — a fixed
+	 *  5-line layout instead of one long sentence): DPCI - Description; a pallet-count/total
+	 *  summary line (trivial "1 Pallet" in Single mode, since there's nothing to aggregate;
+	 *  the actual total in Multiple mode); the mode-specific entry breakdown (Cartons/SSPs
+	 *  for Single, Full Pallets + Partial for Multiple); Expiration Date, only if one was
+	 *  entered; Location, only in Single mode (Multiple never has one — a structural
+	 *  constraint of that mode, not a per-transaction choice, so showing "PUT_PENDING" for
+	 *  every Multiple-mode confirmation would be redundant rather than informative). Joined
+	 *  with `\n` — `ConfirmDialog`'s own message paragraph renders each line on its own row
+	 *  via `whitespace-pre-line`. */
+	const totalPalletCount = mode === 'single' ? 1 : fullPalletsNum + (hasPartial ? 1 : 0);
+	const confirmSummaryLines = [
+		`${dpciDisplay}${item ? ` — ${item.descShort}` : ''}`,
+		mode === 'single'
+			? '1 Pallet'
+			: `${totalPalletCount} Pallets — ${totalCartonsMulti} Cartons${totalSspsMulti != null ? `, ${totalSspsMulti} SSPs Total` : ''}`,
+		mode === 'single'
+			? `Cartons: ${cartonsNum}  SSPs: ${sspsNum}${totalSspsSingle != null ? ` (${totalSspsSingle} SSPs Total)` : ''}`
+			: `${fullPalletsNum > 0 ? `${fullPalletsNum} Full Pallet${fullPalletsNum === 1 ? '' : 's'} @ ${cartonsPerPalletNum} Cartons/Pallet` : ''}${fullPalletsNum > 0 && hasPartial ? ', ' : ''}${hasPartial ? `1 Partial Pallet @ ${partialCartonsNum} Cartons / ${partialSspsNum} SSPs` : ''}`,
+	];
+	if (expirationDate) {
+		const [y, m, d] = expirationDate.split('-');
+		confirmSummaryLines.push(`Expiration: ${m}/${d}/${y}`);
+	}
+	if (mode === 'single') {
+		confirmSummaryLines.push(
+			location ? `Location: ${fmtLocation(location)}` : 'PUT_PENDING (no location)'
+		);
+	}
+	const confirmSummary = confirmSummaryLines.join('\n');
 
-  /** Create-summary confirm dialog content (v1.6.11 revised, direct instruction — a fixed
-   *  5-line layout instead of one long sentence): DPCI - Description; a pallet-count/total
-   *  summary line (trivial "1 Pallet" in Single mode, since there's nothing to aggregate;
-   *  the actual total in Multiple mode); the mode-specific entry breakdown (Cartons/SSPs
-   *  for Single, Full Pallets + Partial for Multiple); Expiration Date, only if one was
-   *  entered; Location, only in Single mode (Multiple never has one — a structural
-   *  constraint of that mode, not a per-transaction choice, so showing "PUT_PENDING" for
-   *  every Multiple-mode confirmation would be redundant rather than informative). Joined
-   *  with `\n` — `ConfirmDialog`'s own message paragraph renders each line on its own row
-   *  via `whitespace-pre-line`. */
-  const totalPalletCount = mode === 'single' ? 1 : fullPalletsNum + (hasPartial ? 1 : 0);
-  const confirmSummaryLines = [
-    `${dpciDisplay}${item ? ` — ${item.descShort}` : ''}`,
-    mode === 'single'
-      ? '1 Pallet'
-      : `${totalPalletCount} Pallets — ${totalCartonsMulti} Cartons${totalSspsMulti != null ? `, ${totalSspsMulti} SSPs Total` : ''}`,
-    mode === 'single'
-      ? `Cartons: ${cartonsNum}  SSPs: ${sspsNum}${totalSspsSingle != null ? ` (${totalSspsSingle} SSPs Total)` : ''}`
-      : `${fullPalletsNum > 0 ? `${fullPalletsNum} Full Pallet${fullPalletsNum === 1 ? '' : 's'} @ ${cartonsPerPalletNum} Cartons/Pallet` : ''}${fullPalletsNum > 0 && hasPartial ? ', ' : ''}${hasPartial ? `1 Partial Pallet @ ${partialCartonsNum} Cartons / ${partialSspsNum} SSPs` : ''}`,
-  ];
-  if (expirationDate) {
-    const [y, m, d] = expirationDate.split('-');
-    confirmSummaryLines.push(`Expiration: ${m}/${d}/${y}`);
-  }
-  if (mode === 'single') {
-    confirmSummaryLines.push(location ? `Location: ${fmtLocation(location)}` : 'PUT_PENDING (no location)');
-  }
-  const confirmSummary = confirmSummaryLines.join('\n');
-
-  return (
-    <div className="absolute inset-0 flex select-none">
-      {/* Left column — the multi-step create form. Right column (below) holds Printer,
+	return (
+		<div className="absolute inset-0 flex select-none">
+			{/* Left column — the multi-step create form. Right column (below) holds Printer,
           Create Pallet, and the Reinstate Log (v1.7.0, direct instruction — "move the
           Create Pallet button to a column on the right of everything else, move the
           printer right over top of it... this way the create pallet button can be larger.
           Then, on the right, under the keypad, create a log for reinstates"). Matches
           PIP's/MNP's own left-form/right-log column split. */}
-      <div className="flex-1 flex flex-col p-6 gap-5 overflow-y-auto">
-      {/* Upper region — Row 1/Description/Row 2 beside Printer + Create Pallet (issue #138
+			<div className="flex-1 flex flex-col p-6 gap-5 overflow-y-auto">
+				{/* Upper region — Row 1/Description/Row 2 beside Printer + Create Pallet (issue #138
           fix). Printer/Create Pallet only ever needs this top portion's height, so it's
           nested here as a sibling of just the upper rows rather than spanning the whole
           column — see the "Lower region" comment below for why that space matters once
           Multiple Pallets mode is selected. */}
-      <div className="flex gap-5">
-      <div className="flex-1 flex flex-col gap-5">
-      {/* Row 1 — DPCI / UPC entry + Description.
+				<div className="flex gap-5">
+					<div className="flex-1 flex flex-col gap-5">
+						{/* Row 1 — DPCI / UPC entry + Description.
           DPCI is its own numpad-driven Dept/Class/Item chain of 3 FieldBoxes (v1.6.11,
           direct instruction — replaces the former shared DpciField's native inputs so every field
           on this screen brings up the on-screen numpad), sized to land at the same 261px
           total width and ENTRY_BOX_HEIGHT height as the UPC box beside it. */}
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex flex-col gap-1 w-[261px]">
-          <span className={`font-ui text-[13px] font-medium uppercase tracking-wider ${dpciInvalid ? 'text-[#FF6666]' : 'text-[#9A9A9A]'}`}>DPCI</span>
-          <DpciEntry fields={dpciFields} size="entry" gapClass="gap-1" widths={['w-[76px]', 'w-[64px]', 'w-[92px]']} />
-        </div>
-        {/* Extra ml-8 beyond the row's own gap-4, direct instruction — DPCI and UPC read
+						<div className="flex flex-wrap items-end gap-4">
+							<div className="flex flex-col gap-1 w-[261px]">
+								<span
+									className={`font-ui text-[13px] font-medium uppercase tracking-wider ${dpciInvalid ? 'text-[#FF6666]' : 'text-[#9A9A9A]'}`}
+								>
+									DPCI
+								</span>
+								<DpciEntry
+									fields={dpciFields}
+									size="entry"
+									gapClass="gap-1"
+									widths={['w-[76px]', 'w-[64px]', 'w-[92px]']}
+								/>
+							</div>
+							{/* Extra ml-8 beyond the row's own gap-4, direct instruction — DPCI and UPC read
             as two distinct entry methods, not one continuous group. */}
-        <div className="ml-8">
-          <UpcField fields={upcFields} size="entry" label="UPC" width="w-[261px]" />
-        </div>
-      </div>
+							<div className="ml-8">
+								<UpcField fields={upcFields} size="entry" label="UPC" width="w-[261px]" />
+							</div>
+						</div>
 
-      {/* Description — its own row, direct instruction. The item's own Storage Code symbol
+						{/* Description — its own row, direct instruction. The item's own Storage Code symbol
           sits in front of it (v1.7.0, direct instruction; moved from after to before on a
           follow-up) — a quick-glance reference for what this item is actually supposed to
           store as, to compare against the Location indicator further down once one
@@ -760,140 +921,231 @@ export function PARPage() {
           exactly (an invisible label spacer, same classes as PlainText's real one) so the
           badge lands vertically centered on the description *text* specifically, not just
           bottom-aligned with the whole label+value block. */}
-      <div className="flex items-start gap-3">
-        {item && (
-          <div className="flex flex-col gap-1">
-            <span className="font-ui text-[13px] font-medium uppercase tracking-wider invisible">.</span>
-            <span className="flex items-center h-[60px]">
-              <span
-                title="Item's Storage Code"
-                className="flex items-center justify-center h-[28px] px-2.5 rounded-[6px] border border-[#3A3A3A] bg-[#1A1A1A] font-data text-[15px] font-bold text-[#CFCFCF] tracking-wide"
-              >
-                {item.storageCode}
-              </span>
-            </span>
-          </div>
-        )}
-        <ItemDescription value={item?.descShort} layout="stacked" />
-      </div>
+						<div className="flex items-start gap-3">
+							{item && (
+								<div className="flex flex-col gap-1">
+									<span className="font-ui text-[13px] font-medium uppercase tracking-wider invisible">
+										.
+									</span>
+									<span className="flex items-center h-[60px]">
+										<span
+											title="Item's Storage Code"
+											className="flex items-center justify-center h-[28px] px-2.5 rounded-[6px] border border-[#3A3A3A] bg-[#1A1A1A] font-data text-[15px] font-bold text-[#CFCFCF] tracking-wide"
+										>
+											{item.storageCode}
+										</span>
+									</span>
+								</div>
+							)}
+							<ItemDescription value={item?.descShort} layout="stacked" />
+						</div>
 
-      {/* Row 2 — VCP / SSP entry (shared VcpSspFields component — issue #165). */}
-      <div className="flex flex-wrap items-end gap-4">
-        <VcpSspFields
-          ref={vcpSspRef}
-          onSspConfirm={() => {
-            if (mode === 'single') {
-              if (location) setTimeout(() => focusCartonsRef.current(), 50);
-              else setTimeout(() => sizeFieldRef.current?.focus(), 50);
-            } else resetToNumpad();
-          }}
-          onChange={setVcpSspState}
-          setMessage={setMessage}
-          playAlert={playAlert}
-          vcpLabel="VCP"
-          sspLabel="SSP"
-          vcpWidth="w-[126px]"
-          sspWidth="w-[126px]"
-          wrapperClass="flex items-end gap-4"
-          sspPerCartonDisplay="stacked"
-        />
-        <SizeField ref={sizeFieldRef} value={sizeValue} onChange={handleSizeChange} width="w-[126px]" disabled={mode === 'single' && !!location} />
-      </div>
-      </div>
+						{/* Row 2 — VCP / SSP entry (shared VcpSspFields component — issue #165). */}
+						<div className="flex flex-wrap items-end gap-4">
+							<VcpSspFields
+								ref={vcpSspRef}
+								onSspConfirm={() => {
+									if (mode === 'single') {
+										if (location) setTimeout(() => focusCartonsRef.current(), 50);
+										else setTimeout(() => sizeFieldRef.current?.focus(), 50);
+									} else resetToNumpad();
+								}}
+								onChange={setVcpSspState}
+								setMessage={setMessage}
+								playAlert={playAlert}
+								vcpLabel="VCP"
+								sspLabel="SSP"
+								vcpWidth="w-[126px]"
+								sspWidth="w-[126px]"
+								wrapperClass="flex items-end gap-4"
+								sspPerCartonDisplay="stacked"
+							/>
+							<SizeField
+								ref={sizeFieldRef}
+								value={sizeValue}
+								onChange={handleSizeChange}
+								width="w-[126px]"
+								disabled={mode === 'single' && !!location}
+							/>
+						</div>
+					</div>
 
-      {/* Middle column — Printer + Create Pallet, sized to just the upper region's height
+					{/* Middle column — Printer + Create Pallet, sized to just the upper region's height
           (issue #138 — previously spanned the entire left column's height as its own
           top-level sibling, permanently reserving its 220px width even below where its own
           content ends). */}
-      <div className="w-[220px] flex flex-col gap-4 pl-5 border-l border-[#1C1C1C] shrink-0">
-        <PrinterField value={printer} onChange={(v) => { setPrinter(v); resetToNumpad(); }} onValidityChange={setPrinterInvalid} width="w-[200px]" />
-        <button
-          type="button"
-          onClick={handleCreateClick}
-          disabled={!canSubmit || submitting}
-          className="w-full h-[88px] rounded-[12px] font-ui text-[22px] font-semibold bg-[#CC0000] hover:bg-[#DD0000] text-white disabled:opacity-40 transition-colors"
-        >
-          Create Pallet
-        </button>
-      </div>
-      </div>
+					<div className="w-[220px] flex flex-col gap-4 pl-5 border-l border-[#1C1C1C] shrink-0">
+						<PrinterField
+							value={printer}
+							onChange={(v) => {
+								setPrinter(v);
+								resetToNumpad();
+							}}
+							onValidityChange={setPrinterInvalid}
+							width="w-[200px]"
+						/>
+						<button
+							type="button"
+							onClick={handleCreateClick}
+							disabled={!canSubmit || submitting}
+							className="w-full h-[88px] rounded-[12px] font-ui text-[22px] font-semibold bg-[#CC0000] hover:bg-[#DD0000] text-white disabled:opacity-40 transition-colors"
+						>
+							Create Pallet
+						</button>
+					</div>
+				</div>
 
-      {/* Lower region — Row 3 onward spans the column's full width (issue #138). Multiple
+				{/* Lower region — Row 3 onward spans the column's full width (issue #138). Multiple
           Pallets mode's 4 count boxes (Row 3, ~750px) and its summary line (Row 4, ~820px)
           don't fit within the narrower width available above, next to Printer/Create
           Pallet (~726px) — reclaiming that 220px once Printer/Create Pallet's own column
           has ended above fixes both reported symptoms: Row 3's boxes no longer overflow
           into an inner horizontal scroll, and Row 4's summary no longer wraps onto a
           second line and pushes Expiration Date/Location down toward the bottom edge. */}
-      <div className="flex flex-col gap-5">
-      {/* Row 3 — Unit Entry */}
-      <div className="flex items-start gap-4">
-        <ModeToggle mode={mode} onChange={setMode} />
-        {mode === 'single' ? (
-          <div className="flex flex-wrap gap-4">
-            <NumpadFieldBox size="entry" label="Cartons" value={cartonsField.value} onFocus={focusCartons} active={cartonsField.isActive} width="w-[144px]" />
-            <LooseSspsField
-              ref={sspsRef}
-              sspPerCarton={sspPerCarton}
-              onConfirm={() => {
-                if (item?.requiresExpirationDate) setTimeout(() => focusMonthField(), 50);
-                else setTimeout(() => setLocationAutoFocus(true), 50);
-              }}
-              onChange={setSspsState}
-              setMessage={setMessage}
-              playAlert={playAlert}
-              label="SSPs"
-            />
-          </div>
-        ) : (
-          <div className="flex items-stretch gap-4">
-            <NumpadFieldBox size="entry" label="Full Pallets" value={fullPalletsField.value} onFocus={focusFullPallets} active={fullPalletsField.isActive} width="w-[144px]" />
-            <NumpadFieldBox size="entry" label="Cartons per Pallet" value={cartonsPerPalletField.value} onFocus={focusCartonsPerPallet} active={cartonsPerPalletField.isActive} width="w-[180px]" />
-            <div className="w-px bg-[#3A3A3A]" />
-            <NumpadFieldBox size="entry" label="Partial: Carton Count" value={partialCartonsField.value} onFocus={focusPartialCartons} active={partialCartonsField.isActive} width="w-[180px]" />
-            <LooseSspsField
-              ref={partialSspsRef}
-              sspPerCarton={sspPerCarton}
-              onConfirm={() => resetToNumpad()}
-              onChange={setPartialSspsState}
-              setMessage={setMessage}
-              playAlert={playAlert}
-              label="Partial: SSPs"
-            />
-          </div>
-        )}
-      </div>
+				<div className="flex flex-col gap-5">
+					{/* Row 3 — Unit Entry */}
+					<div className="flex items-start gap-4">
+						<ModeToggle mode={mode} onChange={setMode} />
+						{mode === 'single' ? (
+							<div className="flex flex-wrap gap-4">
+								<NumpadFieldBox
+									size="entry"
+									label="Cartons"
+									value={cartonsField.value}
+									onFocus={focusCartons}
+									active={cartonsField.isActive}
+									width="w-[144px]"
+								/>
+								<LooseSspsField
+									ref={sspsRef}
+									sspPerCarton={sspPerCarton}
+									onConfirm={() => {
+										if (item?.requiresExpirationDate) setTimeout(() => focusMonthField(), 50);
+										else setTimeout(() => setLocationAutoFocus(true), 50);
+									}}
+									onChange={setSspsState}
+									setMessage={setMessage}
+									playAlert={playAlert}
+									label="SSPs"
+								/>
+							</div>
+						) : (
+							<div className="flex items-stretch gap-4">
+								<NumpadFieldBox
+									size="entry"
+									label="Full Pallets"
+									value={fullPalletsField.value}
+									onFocus={focusFullPallets}
+									active={fullPalletsField.isActive}
+									width="w-[144px]"
+								/>
+								<NumpadFieldBox
+									size="entry"
+									label="Cartons per Pallet"
+									value={cartonsPerPalletField.value}
+									onFocus={focusCartonsPerPallet}
+									active={cartonsPerPalletField.isActive}
+									width="w-[180px]"
+								/>
+								<div className="w-px bg-[#3A3A3A]" />
+								<NumpadFieldBox
+									size="entry"
+									label="Partial: Carton Count"
+									value={partialCartonsField.value}
+									onFocus={focusPartialCartons}
+									active={partialCartonsField.isActive}
+									width="w-[180px]"
+								/>
+								<LooseSspsField
+									ref={partialSspsRef}
+									sspPerCarton={sspPerCarton}
+									onConfirm={() => resetToNumpad()}
+									onChange={setPartialSspsState}
+									setMessage={setMessage}
+									playAlert={playAlert}
+									label="Partial: SSPs"
+								/>
+							</div>
+						)}
+					</div>
 
-      {/* Row 4 — Summary (always visible, plain text, recalculates live, kept compact — direct instruction) */}
-      <div className="flex flex-wrap gap-6 px-3 py-2 rounded-[8px] bg-[#0A0A0A] border border-[#222] self-start">
-        {mode === 'single' ? (
-          <>
-            <PlainText compact label="Carton Count" value={cartonsField.value ? String(cartonsNum) : ''} width="w-[110px]" />
-            {/* SSPs is optional (direct instruction — "if empty, it's 0") — shown as soon
+					{/* Row 4 — Summary (always visible, plain text, recalculates live, kept compact — direct instruction) */}
+					<div className="flex flex-wrap gap-6 px-3 py-2 rounded-[8px] bg-[#0A0A0A] border border-[#222] self-start">
+						{mode === 'single' ? (
+							<>
+								<PlainText
+									compact
+									label="Carton Count"
+									value={cartonsField.value ? String(cartonsNum) : ''}
+									width="w-[110px]"
+								/>
+								{/* SSPs is optional (direct instruction — "if empty, it's 0") — shown as soon
                 as Cartons is entered, same as an actually-typed 0 would read, rather than
                 waiting on SSPs' own box to be non-empty. */}
-            <PlainText compact label="Loose SSPs" value={cartonsField.value ? String(sspsNum) : ''} width="w-[110px]" />
-            <PlainText compact label="Total SSPs on Pallet" value={totalSspsSingle != null ? String(totalSspsSingle) : ''} width="w-[150px]" />
-          </>
-        ) : (
-          <>
-            {/* Widened from 220px (#138) — now that Row 4 has the full reclaimed column
+								<PlainText
+									compact
+									label="Loose SSPs"
+									value={cartonsField.value ? String(sspsNum) : ''}
+									width="w-[110px]"
+								/>
+								<PlainText
+									compact
+									label="Total SSPs on Pallet"
+									value={totalSspsSingle != null ? String(totalSspsSingle) : ''}
+									width="w-[150px]"
+								/>
+							</>
+						) : (
+							<>
+								{/* Widened from 220px (#138) — now that Row 4 has the full reclaimed column
                 width to work with (see the "Lower region" comment above Row 3), these two
                 can be wide enough that their longer values ("1 Pallet: N Cartons, N SSPs")
                 fit on one line instead of wrapping within their own box. */}
-            <PlainText compact label="Full Pallets" value={fullPalletsField.value ? `${fullPalletsNum} Pallets: ${cartonsPerPalletNum} cartons` : ''} width="w-[240px]" />
-            <PlainText compact label="Partial Pallet" value={hasPartial ? `1 Pallet: ${partialCartonsNum} Cartons, ${partialSspsNum} SSPs` : ''} width="w-[240px]" />
-            <PlainText compact label="Total Cartons" value={fullPalletsField.value || hasPartial ? String(totalCartonsMulti) : ''} width="w-[110px]" />
-            {/* 180px, not wider — this fits all 4 items on Row 4's one line; the longest
+								<PlainText
+									compact
+									label="Full Pallets"
+									value={
+										fullPalletsField.value
+											? `${fullPalletsNum} Pallets: ${cartonsPerPalletNum} cartons`
+											: ''
+									}
+									width="w-[240px]"
+								/>
+								<PlainText
+									compact
+									label="Partial Pallet"
+									value={
+										hasPartial
+											? `1 Pallet: ${partialCartonsNum} Cartons, ${partialSspsNum} SSPs`
+											: ''
+									}
+									width="w-[240px]"
+								/>
+								<PlainText
+									compact
+									label="Total Cartons"
+									value={fullPalletsField.value || hasPartial ? String(totalCartonsMulti) : ''}
+									width="w-[110px]"
+								/>
+								{/* 180px, not wider — this fits all 4 items on Row 4's one line; the longest
                 Total SSP value can still wrap onto a 2nd line within its own box (minor,
                 unlike the original bug where the whole row wrapped and pushed everything
                 below it down). */}
-            <PlainText compact label="Total SSP" value={totalSspsMulti != null ? `${totalSspsMulti} (for ${sspPerCarton} per carton)` : ''} width="w-[180px]" />
-          </>
-        )}
-      </div>
+								<PlainText
+									compact
+									label="Total SSP"
+									value={
+										totalSspsMulti != null
+											? `${totalSspsMulti} (for ${sspPerCarton} per carton)`
+											: ''
+									}
+									width="w-[180px]"
+								/>
+							</>
+						)}
+					</div>
 
-      {/* Expiration Date — lives just before Location (direct instruction). Restored as 3
+					{/* Expiration Date — lives just before Location (direct instruction). Restored as 3
           separate Month/Day/Year boxes (v1.6.11 — matches the native `<input type="date">`
           this screen used before the numpad-persistence round, direct instruction: "split
           the expiration date into day month year just like it was before, but keep the
@@ -917,34 +1169,69 @@ export function PARPage() {
           extended well past the last box. Each box's own value persists after commit — no
           separate "active vs. formatted" display needed, since the three fields themselves
           are the always-visible state. */}
-      <div className="flex flex-col gap-1">
-        {/* whitespace-nowrap (direct instruction, kept from an earlier round) — the
+					<div className="flex flex-col gap-1">
+						{/* whitespace-nowrap (direct instruction, kept from an earlier round) — the
             "Required for this item" suffix extends past the column instead of wrapping the
             label down to a second line; nothing clips it, so it just overflows into the
             row's own open space. */}
-        <span className={`font-ui text-[13px] font-medium uppercase tracking-wider whitespace-nowrap ${expirationInvalid ? 'text-[#FF6666]' : 'text-[#9A9A9A]'}`}>
-          Expiration Date
-          {item?.requiresExpirationDate && !expirationDate && (
-            <span className="ml-2 normal-case tracking-normal text-[#FF6666]">Required for this item</span>
-          )}
-        </span>
-        <div className={`flex items-center gap-4 rounded-[10px] self-start ${expirationInvalid ? `${INVALID_WASH} border-2 p-1` : ''}`}>
-          <div className="flex items-center gap-2">
-            <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Month</span>
-            <NumpadFieldBox size="entry" label="" value={monthField.value} onFocus={focusMonthField} active={monthField.isActive} invalid={monthInvalid} width="w-[76px]" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Day</span>
-            <NumpadFieldBox size="entry" label="" value={dayField.value} onFocus={focusDayField} active={dayField.isActive} invalid={dayInvalid} width="w-[76px]" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Year</span>
-            <NumpadFieldBox size="entry" label="" value={yearField.value} onFocus={focusYearField} active={yearField.isActive} width="w-[100px]" />
-          </div>
-        </div>
-      </div>
+						<span
+							className={`font-ui text-[13px] font-medium uppercase tracking-wider whitespace-nowrap ${expirationInvalid ? 'text-[#FF6666]' : 'text-[#9A9A9A]'}`}
+						>
+							Expiration Date
+							{item?.requiresExpirationDate && !expirationDate && (
+								<span className="ml-2 normal-case tracking-normal text-[#FF6666]">
+									Required for this item
+								</span>
+							)}
+						</span>
+						<div
+							className={`flex items-center gap-4 rounded-[10px] self-start ${expirationInvalid ? `${INVALID_WASH} border-2 p-1` : ''}`}
+						>
+							<div className="flex items-center gap-2">
+								<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									Month
+								</span>
+								<NumpadFieldBox
+									size="entry"
+									label=""
+									value={monthField.value}
+									onFocus={focusMonthField}
+									active={monthField.isActive}
+									invalid={monthInvalid}
+									width="w-[76px]"
+								/>
+							</div>
+							<div className="flex items-center gap-2">
+								<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									Day
+								</span>
+								<NumpadFieldBox
+									size="entry"
+									label=""
+									value={dayField.value}
+									onFocus={focusDayField}
+									active={dayField.isActive}
+									invalid={dayInvalid}
+									width="w-[76px]"
+								/>
+							</div>
+							<div className="flex items-center gap-2">
+								<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									Year
+								</span>
+								<NumpadFieldBox
+									size="entry"
+									label=""
+									value={yearField.value}
+									onFocus={focusYearField}
+									active={yearField.isActive}
+									width="w-[100px]"
+								/>
+							</div>
+						</div>
+					</div>
 
-      {/* Row 5 — Location (Single Pallet mode only). Validated live, per box, as each one
+					{/* Row 5 — Location (Single Pallet mode only). Validated live, per box, as each one
           completes (v1.6.11 revised, direct instruction) — Aisle checked against
           `/api/locations/aisle-exists` the moment it's entered, Bin checked against a
           6-digit Aisle+Bin lookup once entered, Level checked against the full 8-digit
@@ -961,116 +1248,143 @@ export function PARPage() {
           because their parent doesn't exist. Occupied/held/contracted don't block entry,
           just flag via the amber note below, since Create Pallet's own warn-then-allow
           popup is where that's actually gated. */}
-      <div className="flex flex-col gap-1">
-        <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
-          Location (optional)
-          {mode === 'multiple' && <span className="ml-2 normal-case tracking-normal text-[#666]">— not available for Multiple Pallets (Bulk locations not yet supported)</span>}
-          {mode === 'single' && locationNeedsWarning && (
-            <span className="ml-2 normal-case tracking-normal text-[#DDAA00]">
-              {[
-                locationStatusInfo!.status !== 'EMPTY' ? locationStatusInfo!.status : null,
-                locationStatusInfo!.holdCategory ? HOLD_LABELS[locationStatusInfo!.holdCategory].name : null,
-                locationStatusInfo!.contraction ? 'Contracted' : null,
-              ].filter(Boolean).join(' · ')}
-            </span>
-          )}
-        </span>
-        <div className="flex items-end gap-4">
-          <div className={[
-            mode === 'multiple' ? 'opacity-40 pointer-events-none' : '',
-            (aisleInvalid || binInvalid || locationInvalid) ? `${INVALID_WASH} border-2 p-1 rounded-[10px] self-start` : '',
-          ].filter(Boolean).join(' ')}
-          >
-            <LocationEntryFields
-              ref={locRef}
-              value={location}
-              onResolved={handleLocationResolved}
-              autoFocus={locationAutoFocus}
-              checkAisle={checkAisle}
-              checkAisleBin={checkAisleBin}
-              onAisleValidityChange={setAisleInvalid}
-              onBinValidityChange={setBinInvalid}
-              levelInvalid={locationInvalid}
-              demoScanner
-              demoItemStorageCode={item?.storageCode}
-            />
-          </div>
-          {/* Location's own Storage Code/Size (v1.7.0, direct instruction — moved here from
+					<div className="flex flex-col gap-1">
+						<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+							Location (optional)
+							{mode === 'multiple' && (
+								<span className="ml-2 normal-case tracking-normal text-[#666]">
+									— not available for Multiple Pallets (Bulk locations not yet supported)
+								</span>
+							)}
+							{mode === 'single' && locationNeedsWarning && (
+								<span className="ml-2 normal-case tracking-normal text-[#DDAA00]">
+									{[
+										locationStatusInfo!.status !== 'EMPTY' ? locationStatusInfo!.status : null,
+										locationStatusInfo!.holdCategory
+											? HOLD_LABELS[locationStatusInfo!.holdCategory].name
+											: null,
+										locationStatusInfo!.contraction ? 'Contracted' : null,
+									]
+										.filter(Boolean)
+										.join(' · ')}
+								</span>
+							)}
+						</span>
+						<div className="flex items-end gap-4">
+							<div
+								className={[
+									mode === 'multiple' ? 'opacity-40 pointer-events-none' : '',
+									aisleInvalid || binInvalid || locationInvalid
+										? `${INVALID_WASH} border-2 p-1 rounded-[10px] self-start`
+										: '',
+								]
+									.filter(Boolean)
+									.join(' ')}
+							>
+								<LocationEntryFields
+									ref={locRef}
+									value={location}
+									onResolved={handleLocationResolved}
+									autoFocus={locationAutoFocus}
+									checkAisle={checkAisle}
+									checkAisleBin={checkAisleBin}
+									onAisleValidityChange={setAisleInvalid}
+									onBinValidityChange={setBinInvalid}
+									levelInvalid={locationInvalid}
+									demoScanner
+									demoItemStorageCode={item?.storageCode}
+								/>
+							</div>
+							{/* Location's own Storage Code/Size (v1.7.0, direct instruction — moved here from
               Row 2 per follow-up: "inline with the Location entry, not after SSPs per
               Carton") — lets the worker compare what the Location actually is against the
               item's own Storage Code badge up by Description. Blank until a Location
               actually resolves, same "information, not a field" PlainText treatment as
               every other display on this screen. */}
-          <PlainText
-            label="Storage/Size"
-            value={locationStatusInfo ? `${locationStatusInfo.storageCode}-${locationStatusInfo.size}` : ''}
-            width="w-[160px]"
-          />
-        </div>
-      </div>
-      </div>
-      </div>
+							<PlainText
+								label="Storage/Size"
+								value={
+									locationStatusInfo
+										? `${locationStatusInfo.storageCode}-${locationStatusInfo.size}`
+										: ''
+								}
+								width="w-[160px]"
+							/>
+						</div>
+					</div>
+				</div>
+			</div>
 
-      {/* Right column — Reinstate Log (session-local, same convention as PIP's Pull
+			{/* Right column — Reinstate Log (session-local, same convention as PIP's Pull
           History / MNP's Put History), full height. The on-screen Numpad/Keyboard panel
           (rendered by AppShell, not this page) overlays the bottom-right corner of the
           content area when open — same as it already does over PIP/MNP's own right-column
           logs. */}
-      <SessionHistoryPanel
-        title="Reinstate Log"
-        emptyMessage="No reinstates this session"
-        entries={history}
-        keyFn={(entry) => entry.key}
-        width="w-[420px]"
-        renderRow={(entry) => (
-          <>
-            <div className="flex items-center justify-between">
-              <LiveId type="pallet" id={String(entry.palletId)} className="!text-[22px] !font-bold" />
-              <span className="font-data text-[12px] text-[#555]">
-                {entry.timestamp.toLocaleTimeString()}
-              </span>
-            </div>
-            <span className="font-data text-[15px] text-[#CFCFCF]">
-              <LiveId type="dpci" id={entry.dpci} /> · {entry.cartons} cartons{entry.locationId
-                ? <> · <LiveId type="location" id={entry.locationId} /></>
-                : ' · PUT_PENDING'}
-            </span>
-          </>
-        )}
-      />
+			<SessionHistoryPanel
+				title="Reinstate Log"
+				emptyMessage="No reinstates this session"
+				entries={history}
+				keyFn={(entry) => entry.key}
+				width="w-[420px]"
+				renderRow={(entry) => (
+					<>
+						<div className="flex items-center justify-between">
+							<LiveId
+								type="pallet"
+								id={String(entry.palletId)}
+								className="!text-[22px] !font-bold"
+							/>
+							<span className="font-data text-[12px] text-[#555]">
+								{entry.timestamp.toLocaleTimeString()}
+							</span>
+						</div>
+						<span className="font-data text-[15px] text-[#CFCFCF]">
+							<LiveId type="dpci" id={entry.dpci} /> · {entry.cartons} cartons
+							{entry.locationId ? (
+								<>
+									{' '}
+									· <LiveId type="location" id={entry.locationId} />
+								</>
+							) : (
+								' · PUT_PENDING'
+							)}
+						</span>
+					</>
+				)}
+			/>
 
-      {locationWarningPending && (
-        <ConfirmDialog
-          title={locationWarningTitle()}
-          message={locationWarningMessage()}
-          confirmLabel="Continue"
-          variant="danger"
-          onConfirm={confirmLocationWarning}
-          onCancel={() => setLocationWarningPending(false)}
-        />
-      )}
+			{locationWarningPending && (
+				<ConfirmDialog
+					title={locationWarningTitle()}
+					message={locationWarningMessage()}
+					confirmLabel="Continue"
+					variant="danger"
+					onConfirm={confirmLocationWarning}
+					onCancel={() => setLocationWarningPending(false)}
+				/>
+			)}
 
-      {confirming && (
-        <ConfirmDialog
-          title="Create pallet(s)?"
-          message={confirmSummary}
-          confirmLabel={submitting ? 'Working…' : 'Confirm'}
-          variant="danger"
-          onConfirm={() => void doSubmit()}
-          onCancel={() => setConfirming(false)}
-        />
-      )}
+			{confirming && (
+				<ConfirmDialog
+					title="Create pallet(s)?"
+					message={confirmSummary}
+					confirmLabel={submitting ? 'Working…' : 'Confirm'}
+					variant="danger"
+					onConfirm={() => void doSubmit()}
+					onCancel={() => setConfirming(false)}
+				/>
+			)}
 
-      {expirationConfirmPending && (
-        <ConfirmDialog
-          title="Expiration date is within 3 months"
-          message={`The entered expiration date is inside the 1-3 month warning window. Continue anyway?`}
-          confirmLabel="Continue"
-          variant="danger"
-          onConfirm={confirmNearExpirationAndSubmit}
-          onCancel={() => setExpirationConfirmPending(false)}
-        />
-      )}
-    </div>
-  );
+			{expirationConfirmPending && (
+				<ConfirmDialog
+					title="Expiration date is within 3 months"
+					message={`The entered expiration date is inside the 1-3 month warning window. Continue anyway?`}
+					confirmLabel="Continue"
+					variant="danger"
+					onConfirm={confirmNearExpirationAndSubmit}
+					onCancel={() => setExpirationConfirmPending(false)}
+				/>
+			)}
+		</div>
+	);
 }

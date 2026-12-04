@@ -3,21 +3,26 @@
 // API's tsconfig rootDir couldn't reach shared/). This module only adds the HTTP-error
 // wrapper handlers want.
 
-import { expandCid, extractCidFields, type CidFields, type CidTypeCode } from '../../shared/cidFormat.js';
+import {
+	expandCid,
+	extractCidFields,
+	type CidFields,
+	type CidTypeCode,
+} from '../../shared/cidFormat.js';
 
 export {
-  CID_TYPE,
-  CID_TYPE_LABELS,
-  type CidTypeCode,
-  type CidFields,
-  expandCid,
-  extractCidFields,
+	CID_TYPE,
+	CID_TYPE_LABELS,
+	type CidTypeCode,
+	type CidFields,
+	expandCid,
+	extractCidFields,
 } from '../../shared/cidFormat.js';
 
 export interface ParsedCid {
-  canonical: string;
-  type: CidTypeCode;
-  fields: CidFields;
+	canonical: string;
+	type: CidTypeCode;
+	fields: CidFields;
 }
 
 /**
@@ -25,8 +30,8 @@ export interface ParsedCid {
  * @throws 400 INVALID_CID_FORMAT when the input isn't a valid compressed or canonical CID
  */
 export function parseCidOrThrow(input: string): ParsedCid {
-  const canonical = expandCid(input);
-  if (!canonical) throw Object.assign(new Error('INVALID_CID_FORMAT'), { status: 400 });
-  const fields = extractCidFields(canonical)!;
-  return { canonical, type: fields.type, fields };
+	const canonical = expandCid(input);
+	if (!canonical) throw Object.assign(new Error('INVALID_CID_FORMAT'), { status: 400 });
+	const fields = extractCidFields(canonical)!;
+	return { canonical, type: fields.type, fields };
 }

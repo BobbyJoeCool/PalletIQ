@@ -2,22 +2,27 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from './api';
 
-export type ReasonCodeDomain = 'HOLD' | 'PALLET_ADJUST' | 'CONTAINER_CANCEL' | 'OVERPACK_STATUS' | 'STRAY_REASSIGN';
+export type ReasonCodeDomain =
+	| 'HOLD'
+	| 'PALLET_ADJUST'
+	| 'CONTAINER_CANCEL'
+	| 'OVERPACK_STATUS'
+	| 'STRAY_REASSIGN';
 
 export interface ReasonPrefixOption {
-  letter: string;
-  desc: string;
+	letter: string;
+	desc: string;
 }
 
 export interface ReasonNumberOption {
-  number: string;
-  desc: string;
-  restrictedToPrefixes: string[] | null;
+	number: string;
+	desc: string;
+	restrictedToPrefixes: string[] | null;
 }
 
 export interface ReasonCodesResult {
-  prefixes: ReasonPrefixOption[];
-  reasons: ReasonNumberOption[];
+	prefixes: ReasonPrefixOption[];
+	reasons: ReasonNumberOption[];
 }
 
 /**
@@ -28,17 +33,23 @@ export interface ReasonCodesResult {
  * Returns null while loading.
  */
 export function useReasonCodes(domain: ReasonCodeDomain): ReasonCodesResult | null {
-  const { token } = useAuth();
-  const [result, setResult] = useState<ReasonCodesResult | null>(null);
+	const { token } = useAuth();
+	const [result, setResult] = useState<ReasonCodesResult | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    setResult(null);
-    apiFetch<ReasonCodesResult>(`/api/reason-codes?domain=${domain}`, token!)
-      .then((data) => { if (!cancelled) setResult(data); })
-      .catch(() => { if (!cancelled) setResult({ prefixes: [], reasons: [] }); });
-    return () => { cancelled = true; };
-  }, [token, domain]);
+	useEffect(() => {
+		let cancelled = false;
+		setResult(null);
+		apiFetch<ReasonCodesResult>(`/api/reason-codes?domain=${domain}`, token!)
+			.then((data) => {
+				if (!cancelled) setResult(data);
+			})
+			.catch(() => {
+				if (!cancelled) setResult({ prefixes: [], reasons: [] });
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [token, domain]);
 
-  return result;
+	return result;
 }

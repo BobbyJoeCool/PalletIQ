@@ -5,26 +5,26 @@ import { createContext, useContext, useState } from 'react';
 // ItemData shape exactly (kept here, not imported from the page, so this context has no
 // dependency on the page module).
 export interface IIDItemData {
-  dept: number;
-  class: number;
-  item: number;
-  dpci: string;
-  upc: string;
-  name: string;
-  desc: string;
-  descShort: string;
-  retailPrice: number;
-  cost: number;
-  unitWeight: number | null;
-  packingZoneCode: number;
-  storageCode: string;
-  conveyable: boolean;
+	dept: number;
+	class: number;
+	item: number;
+	dpci: string;
+	upc: string;
+	name: string;
+	desc: string;
+	descShort: string;
+	retailPrice: number;
+	cost: number;
+	unitWeight: number | null;
+	packingZoneCode: number;
+	storageCode: string;
+	conveyable: boolean;
 }
 
 interface IIDContextValue {
-  /** The most recently loaded item, or null if none has been loaded this session yet. */
-  item: IIDItemData | null;
-  setItem: (i: IIDItemData | null) => void;
+	/** The most recently loaded item, or null if none has been loaded this session yet. */
+	item: IIDItemData | null;
+	setItem: (i: IIDItemData | null) => void;
 }
 
 const IIDContext = createContext<IIDContextValue | null>(null);
@@ -39,17 +39,13 @@ const IIDContext = createContext<IIDContextValue | null>(null);
  * cleared.
  */
 export function IIDProvider({ children }: { children: React.ReactNode }) {
-  const [item, setItem] = useState<IIDItemData | null>(null);
-  return (
-    <IIDContext.Provider value={{ item, setItem }}>
-      {children}
-    </IIDContext.Provider>
-  );
+	const [item, setItem] = useState<IIDItemData | null>(null);
+	return <IIDContext.Provider value={{ item, setItem }}>{children}</IIDContext.Provider>;
 }
 
 /** Hook that returns the current IID context: the last-loaded item. Must be called inside an IIDProvider; throws if used outside. */
 export function useIID(): IIDContextValue {
-  const ctx = useContext(IIDContext);
-  if (!ctx) throw new Error('useIID must be used inside IIDProvider');
-  return ctx;
+	const ctx = useContext(IIDContext);
+	if (!ctx) throw new Error('useIID must be used inside IIDProvider');
+	return ctx;
 }

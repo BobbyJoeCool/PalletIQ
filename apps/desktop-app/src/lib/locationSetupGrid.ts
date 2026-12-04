@@ -11,8 +11,8 @@ import type { GridShape } from './useGridSelection';
  * @param sides - which sides the aisle has
  */
 export function buildGridShape(settings: ZoneSetting[], sides: AisleSides): GridShape {
-  const columns = ZONE_NUMBERS.flatMap((zone) => sidesOf(sides).map((side) => ({ zone, side })));
-  const top = settings.reduce((max, s) => Math.max(max, s.level), 0);
-  const levels = Array.from({ length: top }, (_, i) => top - i);
-  return { columns, levels, existing: new Set(settings.map(cellKey)) };
+	const columns = ZONE_NUMBERS.flatMap((zone) => sidesOf(sides).map((side) => ({ zone, side })));
+	const top = settings.reduce((max, s) => Math.max(max, s.level), 0);
+	const levels = Array.from({ length: top }, (_, i) => top - i);
+	return { columns, levels, existing: new Set(settings.map(cellKey)) };
 }

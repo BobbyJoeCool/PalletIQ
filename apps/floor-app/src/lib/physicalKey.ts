@@ -22,9 +22,9 @@ export type PhysicalControlKey = 'Enter' | '⌫' | 'CLEAR' | 'Escape';
  * @returns the key string to dispatch, or null if that field cannot accept the character
  */
 export function toFieldCharacter(char: string, panel: FieldPanel): string | null {
-  if (/^[0-9]$/.test(char)) return panel === 'none' ? null : char;
-  if (panel === 'keyboard' && /^[a-zA-Z]$/.test(char)) return char.toUpperCase();
-  return null;
+	if (/^[0-9]$/.test(char)) return panel === 'none' ? null : char;
+	if (panel === 'keyboard' && /^[a-zA-Z]$/.test(char)) return char.toUpperCase();
+	return null;
 }
 
 /**
@@ -35,11 +35,16 @@ export function toFieldCharacter(char: string, panel: FieldPanel): string | null
  * @returns the control key, or null if the key has no meaning here
  */
 export function toControlKey(key: string): PhysicalControlKey | null {
-  switch (key) {
-    case 'Enter': return 'Enter';
-    case 'Backspace': return '⌫';
-    case 'Delete': return 'CLEAR';
-    case 'Escape': return 'Escape';
-    default: return null;
-  }
+	switch (key) {
+		case 'Enter':
+			return 'Enter';
+		case 'Backspace':
+			return '⌫';
+		case 'Delete':
+			return 'CLEAR';
+		case 'Escape':
+			return 'Escape';
+		default:
+			return null;
+	}
 }

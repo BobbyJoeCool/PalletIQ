@@ -4,12 +4,34 @@ import prisma from '../lib/prisma.js';
 import { withHandler } from '../lib/response.js';
 import { requireAuth, requireRole, hasMinRole } from '../lib/permissions.js';
 import { writeLog, serializeActivityRow } from '../lib/activityLog.js';
-import { parseLocationBarcode, parseFullLocationBarcode, formatLocationId } from '../lib/locationParser.js';
+import {
+	parseLocationBarcode,
+	parseFullLocationBarcode,
+	formatLocationId,
+} from '../lib/locationParser.js';
 import { sideOf } from '../lib/zoneLogic.js';
-import { whereAcceptsPut, countsAsOpenCapacity, isNotForStorage, NOT_FOR_STORAGE_CODE, HOLD_PLACE_MIN_ROLE, HOLD_REMOVE_MIN_ROLE, holdTransition, isHoldCategory, resolveRangePlace, resolveRangeRelease, type HoldCategory, type RangePlaceOutcome } from '../lib/locationPolicy.js';
+import {
+	whereAcceptsPut,
+	countsAsOpenCapacity,
+	isNotForStorage,
+	NOT_FOR_STORAGE_CODE,
+	HOLD_PLACE_MIN_ROLE,
+	HOLD_REMOVE_MIN_ROLE,
+	holdTransition,
+	isHoldCategory,
+	resolveRangePlace,
+	resolveRangeRelease,
+	type HoldCategory,
+	type RangePlaceOutcome,
+} from '../lib/locationPolicy.js';
 import { formatDpci } from '../lib/dpci.js';
 import type { Role } from '../lib/jwt.js';
-import { applyRangeHoldBucket, applyRangeReleaseBucket, placeHold as placeHoldAt, removeHold as removeHoldAt } from '../lib/logicGate.js';
+import {
+	applyRangeHoldBucket,
+	applyRangeReleaseBucket,
+	placeHold as placeHoldAt,
+	removeHold as removeHoldAt,
+} from '../lib/logicGate.js';
 import { validateReasonCode } from '../lib/reasonCodes.js';
 
 // Canonical ascending size order (mirrors SIZES in src/pages/ELAPage.tsx and STGPage.tsx).
@@ -19,9 +41,15 @@ const SIZE_ORDER = ['XS', 'HS', 'S', 'M', 'L'];
 // hierarchy live in the location acceptance policy — shared/locationPolicy.ts (#212).
 
 const PALLET_SUMMARY_SELECT = {
-  pid: true, dept: true, class: true, item: true,
-  currentCartons: true, currentPallets: true, currentSSPs: true, status: true,
-  itemRef: { select: { descShort: true } },
+	pid: true,
+	dept: true,
+	class: true,
+	item: true,
+	currentCartons: true,
+	currentPallets: true,
+	currentSSPs: true,
+	status: true,
+	itemRef: { select: { descShort: true } },
 } as const;
 
 /**
@@ -43,48 +71,48 @@ const PALLET_SUMMARY_SELECT = {
  *   404 NOT_FOUND if no matching location record exists
  */
 async function getLocation(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const raw = req.params.id ?? '';
-  const full = parseFullLocationBarcode(raw);
+	const raw = req.params.id ?? '';
+	const full = parseFullLocationBarcode(raw);
 
-  const location = full
-    ? await prisma.location.findUnique({
-        where: { LocationID: { aisle: full.aisle, bin: full.bin, level: full.level } },
-        include: { pallets: { select: PALLET_SUMMARY_SELECT, orderBy: { pid: 'asc' } } },
-      })
-    : await (() => {
-        const parsed = parseLocationBarcode(raw);
-        if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-        return prisma.location.findFirst({
-          where: { aisle: parsed.aisle, bin: parsed.bin, deleted: false },
-          include: { pallets: { select: PALLET_SUMMARY_SELECT, orderBy: { pid: 'asc' } } },
-        });
-      })();
+	const location = full
+		? await prisma.location.findUnique({
+				where: { LocationID: { aisle: full.aisle, bin: full.bin, level: full.level } },
+				include: { pallets: { select: PALLET_SUMMARY_SELECT, orderBy: { pid: 'asc' } } },
+			})
+		: await (() => {
+				const parsed = parseLocationBarcode(raw);
+				if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+				return prisma.location.findFirst({
+					where: { aisle: parsed.aisle, bin: parsed.bin, deleted: false },
+					include: { pallets: { select: PALLET_SUMMARY_SELECT, orderBy: { pid: 'asc' } } },
+				});
+			})();
 
-  // A location removed by an aisle delete (Location Setup, #143) no longer exists to the floor.
-  if (!location || location.deleted) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	// A location removed by an aisle delete (Location Setup, #143) no longer exists to the floor.
+	if (!location || location.deleted) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  return {
-    aisle:       location.aisle,
-    bin:         location.bin,
-    level:       location.level,
-    zone:        location.zone,
-    storageCode: location.storageCode,
-    size:        location.size,
-    status:       location.status,
-    holdCategory: location.holdCategory,
-    contraction:  location.contraction,
-    pallets: location.pallets.map((pallet) => ({
-      id: pallet.pid,
-      dpci: formatDpci(pallet.dept, pallet.class, pallet.item),
-      cartons: pallet.currentCartons,
-      pallets: pallet.currentPallets,
-      ssps:    pallet.currentSSPs,
-      status:  pallet.status,
-      descShort: pallet.itemRef.descShort,
-    })),
-  };
+	return {
+		aisle: location.aisle,
+		bin: location.bin,
+		level: location.level,
+		zone: location.zone,
+		storageCode: location.storageCode,
+		size: location.size,
+		status: location.status,
+		holdCategory: location.holdCategory,
+		contraction: location.contraction,
+		pallets: location.pallets.map((pallet) => ({
+			id: pallet.pid,
+			dpci: formatDpci(pallet.dept, pallet.class, pallet.item),
+			cartons: pallet.currentCartons,
+			pallets: pallet.currentPallets,
+			ssps: pallet.currentSSPs,
+			status: pallet.status,
+			descShort: pallet.itemRef.descShort,
+		})),
+	};
 }
 
 /**
@@ -97,18 +125,18 @@ async function getLocation(req: HttpRequest, _ctx: InvocationContext): Promise<u
  * @returns `{ code: string; desc: string }[]`, sorted alphabetically by code
  */
 async function getStorageCodes(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  // Not For Storage (XO) is a per-location carve-out set only from desktop Location Setup
-  // (#143), never something to search for, override to, or stock an item under — so it is
-  // left out of every picker this list feeds.
-  const codes = await prisma.storageCode.findMany({
-    where: { NOT: { id: NOT_FOR_STORAGE_CODE } },
-    select: { id: true, desc: true },
-    orderBy: { id: 'asc' },
-  });
+	// Not For Storage (XO) is a per-location carve-out set only from desktop Location Setup
+	// (#143), never something to search for, override to, or stock an item under — so it is
+	// left out of every picker this list feeds.
+	const codes = await prisma.storageCode.findMany({
+		where: { NOT: { id: NOT_FOR_STORAGE_CODE } },
+		select: { id: true, desc: true },
+		orderBy: { id: 'asc' },
+	});
 
-  return codes.map((c) => ({ code: c.id, desc: c.desc }));
+	return codes.map((c) => ({ code: c.id, desc: c.desc }));
 }
 
 /**
@@ -120,14 +148,14 @@ async function getStorageCodes(req: HttpRequest): Promise<unknown> {
  * @returns `{ code: string; desc: string }[]`, sorted alphabetically by code
  */
 async function getSizes(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const sizes = await prisma.size.findMany({
-    select: { id: true, desc: true },
-    orderBy: { id: 'asc' },
-  });
+	const sizes = await prisma.size.findMany({
+		select: { id: true, desc: true },
+		orderBy: { id: 'asc' },
+	});
 
-  return sizes.map((s) => ({ code: s.id, desc: s.desc }));
+	return sizes.map((s) => ({ code: s.id, desc: s.desc }));
 }
 
 /**
@@ -138,14 +166,14 @@ async function getSizes(req: HttpRequest): Promise<unknown> {
  * @returns `{ id: string; name: string }[]`, sorted alphabetically by id
  */
 async function getWorkstations(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const workstations = await prisma.workstation.findMany({
-    select: { id: true, name: true },
-    orderBy: { id: 'asc' },
-  });
+	const workstations = await prisma.workstation.findMany({
+		select: { id: true, name: true },
+		orderBy: { id: 'asc' },
+	});
 
-  return workstations;
+	return workstations;
 }
 
 /**
@@ -154,12 +182,12 @@ async function getWorkstations(req: HttpRequest): Promise<unknown> {
  * @returns `{ code, name }[]` ordered by code
  */
 async function getPrinters(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
-  return prisma.printer.findMany({
-    where: { active: true },
-    select: { code: true, name: true },
-    orderBy: { code: 'asc' },
-  });
+	await requireAuth(req);
+	return prisma.printer.findMany({
+		where: { active: true },
+		select: { code: true, name: true },
+		orderBy: { code: 'asc' },
+	});
 }
 
 /**
@@ -209,124 +237,137 @@ async function getPrinters(req: HttpRequest): Promise<unknown> {
  *   given but non-numeric
  */
 async function getLocationsEmptyByAisle(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const storageCodeParam = params.get('storageCode');
-  const sizeParam = params.get('size');
-  if (!storageCodeParam) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
-  const storageCode = storageCodeParam.toUpperCase();
-  const size = sizeParam ? sizeParam.toUpperCase() : null;
+	const params = new URL(req.url).searchParams;
+	const storageCodeParam = params.get('storageCode');
+	const sizeParam = params.get('size');
+	if (!storageCodeParam) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
+	const storageCode = storageCodeParam.toUpperCase();
+	const size = sizeParam ? sizeParam.toUpperCase() : null;
 
-  const aisleStartParam = params.get('aisleStart');
-  const aisleEndParam = params.get('aisleEnd');
-  const aisleStart = aisleStartParam ? parseInt(aisleStartParam, 10) : null;
-  const aisleEnd = aisleEndParam ? parseInt(aisleEndParam, 10) : null;
-  if ((aisleStartParam && isNaN(aisleStart!)) || (aisleEndParam && isNaN(aisleEnd!))) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const aisleStartParam = params.get('aisleStart');
+	const aisleEndParam = params.get('aisleEnd');
+	const aisleStart = aisleStartParam ? parseInt(aisleStartParam, 10) : null;
+	const aisleEnd = aisleEndParam ? parseInt(aisleEndParam, 10) : null;
+	if ((aisleStartParam && isNaN(aisleStart!)) || (aisleEndParam && isNaN(aisleEnd!))) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  const workstationParam = params.get('workstation');
-  const excludeWorkstationsParam = params.get('excludeWorkstations');
-  const excludeWorkstationIds = excludeWorkstationsParam
-    ? excludeWorkstationsParam.split(',').map((s) => s.trim()).filter(Boolean)
-    : [];
+	const workstationParam = params.get('workstation');
+	const excludeWorkstationsParam = params.get('excludeWorkstations');
+	const excludeWorkstationIds = excludeWorkstationsParam
+		? excludeWorkstationsParam
+				.split(',')
+				.map((s) => s.trim())
+				.filter(Boolean)
+		: [];
 
-  const [restrictToAisles, excludedAisles] = await Promise.all([
-    workstationParam
-      ? prisma.workstationAisle.findMany({ where: { workstationId: workstationParam }, select: { aisle: true } })
-        .then((rows) => rows.map((r) => r.aisle))
-      : Promise.resolve(null),
-    excludeWorkstationIds.length > 0
-      ? prisma.workstationAisle.findMany({ where: { workstationId: { in: excludeWorkstationIds } }, select: { aisle: true } })
-        .then((rows) => rows.map((r) => r.aisle))
-      : Promise.resolve(null),
-  ]);
+	const [restrictToAisles, excludedAisles] = await Promise.all([
+		workstationParam
+			? prisma.workstationAisle
+					.findMany({ where: { workstationId: workstationParam }, select: { aisle: true } })
+					.then((rows) => rows.map((r) => r.aisle))
+			: Promise.resolve(null),
+		excludeWorkstationIds.length > 0
+			? prisma.workstationAisle
+					.findMany({
+						where: { workstationId: { in: excludeWorkstationIds } },
+						select: { aisle: true },
+					})
+					.then((rows) => rows.map((r) => r.aisle))
+			: Promise.resolve(null),
+	]);
 
-  const aisleFilter: { gte?: number; lte?: number; in?: number[]; notIn?: number[] } = {};
-  if (aisleStart != null) aisleFilter.gte = aisleStart;
-  if (aisleEnd != null) aisleFilter.lte = aisleEnd;
-  if (restrictToAisles != null) aisleFilter.in = restrictToAisles;
-  if (excludedAisles != null) aisleFilter.notIn = excludedAisles;
-  const aisleWhere = Object.keys(aisleFilter).length > 0 ? { aisle: aisleFilter } : {};
+	const aisleFilter: { gte?: number; lte?: number; in?: number[]; notIn?: number[] } = {};
+	if (aisleStart != null) aisleFilter.gte = aisleStart;
+	if (aisleEnd != null) aisleFilter.lte = aisleEnd;
+	if (restrictToAisles != null) aisleFilter.in = restrictToAisles;
+	if (excludedAisles != null) aisleFilter.notIn = excludedAisles;
+	const aisleWhere = Object.keys(aisleFilter).length > 0 ? { aisle: aisleFilter } : {};
 
-  // GitHub #91: match the same eligibility filter findNextLocation/findNextStagingLocation
-  // apply before actually offering a candidate — a held (Inbound/Both/Permanent) or
-  // contracted location shouldn't count as available capacity here either.
-  //
-  // `totals` (GitHub #191) — every non-contracted location for this aisle+size, regardless
-  // of status or hold — exists purely so a size an aisle genuinely stocks, but currently has
-  // zero *available* capacity for (e.g. every unit FILLED, or EMPTY but held), can still be
-  // told apart from a size the aisle never carries at all. Deliberately not run through
-  // NOT_HELD_FILTER like empties/stageds below: a held location still physically exists at
-  // this aisle/size, it's just temporarily unofferable — exactly the "has locations but none
-  // currently available" case this exists to surface, not something to exclude from it.
-  const [totals, empties, stageds] = await Promise.all([
-    prisma.location.groupBy({
-      by: ['aisle', 'size'],
-      where: { storageCode, contraction: false, deleted: false, ...aisleWhere },
-      _count: { _all: true },
-    }),
-    prisma.location.groupBy({
-      by: ['aisle', 'size'],
-      where: { storageCode, status: 'EMPTY', ...whereAcceptsPut(), ...aisleWhere },
-      _count: { _all: true },
-    }),
-    prisma.location.groupBy({
-      by: ['aisle', 'size'],
-      where: { storageCode, status: 'STAGED', ...whereAcceptsPut(), ...aisleWhere },
-      _count: { _all: true },
-    }),
-  ]);
+	// GitHub #91: match the same eligibility filter findNextLocation/findNextStagingLocation
+	// apply before actually offering a candidate — a held (Inbound/Both/Permanent) or
+	// contracted location shouldn't count as available capacity here either.
+	//
+	// `totals` (GitHub #191) — every non-contracted location for this aisle+size, regardless
+	// of status or hold — exists purely so a size an aisle genuinely stocks, but currently has
+	// zero *available* capacity for (e.g. every unit FILLED, or EMPTY but held), can still be
+	// told apart from a size the aisle never carries at all. Deliberately not run through
+	// NOT_HELD_FILTER like empties/stageds below: a held location still physically exists at
+	// this aisle/size, it's just temporarily unofferable — exactly the "has locations but none
+	// currently available" case this exists to surface, not something to exclude from it.
+	const [totals, empties, stageds] = await Promise.all([
+		prisma.location.groupBy({
+			by: ['aisle', 'size'],
+			where: { storageCode, contraction: false, deleted: false, ...aisleWhere },
+			_count: { _all: true },
+		}),
+		prisma.location.groupBy({
+			by: ['aisle', 'size'],
+			where: { storageCode, status: 'EMPTY', ...whereAcceptsPut(), ...aisleWhere },
+			_count: { _all: true },
+		}),
+		prisma.location.groupBy({
+			by: ['aisle', 'size'],
+			where: { storageCode, status: 'STAGED', ...whereAcceptsPut(), ...aisleWhere },
+			_count: { _all: true },
+		}),
+	]);
 
-  const byAisle = new Map<number, Map<string, { empty: number; staged: number; total: number }>>();
-  for (const row of totals) {
-    if (!byAisle.has(row.aisle)) byAisle.set(row.aisle, new Map());
-    byAisle.get(row.aisle)!.set(row.size, { empty: 0, staged: 0, total: row._count._all });
-  }
-  for (const row of empties) {
-    if (!byAisle.has(row.aisle)) byAisle.set(row.aisle, new Map());
-    const sizes = byAisle.get(row.aisle)!;
-    const existing = sizes.get(row.size) ?? { empty: 0, staged: 0, total: 0 };
-    existing.empty = row._count._all;
-    sizes.set(row.size, existing);
-  }
-  for (const row of stageds) {
-    if (!byAisle.has(row.aisle)) byAisle.set(row.aisle, new Map());
-    const sizes = byAisle.get(row.aisle)!;
-    const existing = sizes.get(row.size) ?? { empty: 0, staged: 0, total: 0 };
-    existing.staged = row._count._all;
-    sizes.set(row.size, existing);
-  }
+	const byAisle = new Map<number, Map<string, { empty: number; staged: number; total: number }>>();
+	for (const row of totals) {
+		if (!byAisle.has(row.aisle)) byAisle.set(row.aisle, new Map());
+		byAisle.get(row.aisle)!.set(row.size, { empty: 0, staged: 0, total: row._count._all });
+	}
+	for (const row of empties) {
+		if (!byAisle.has(row.aisle)) byAisle.set(row.aisle, new Map());
+		const sizes = byAisle.get(row.aisle)!;
+		const existing = sizes.get(row.size) ?? { empty: 0, staged: 0, total: 0 };
+		existing.empty = row._count._all;
+		sizes.set(row.size, existing);
+	}
+	for (const row of stageds) {
+		if (!byAisle.has(row.aisle)) byAisle.set(row.aisle, new Map());
+		const sizes = byAisle.get(row.aisle)!;
+		const existing = sizes.get(row.size) ?? { empty: 0, staged: 0, total: 0 };
+		existing.staged = row._count._all;
+		sizes.set(row.size, existing);
+	}
 
-  return [...byAisle.entries()]
-    .filter(([, sizes]) => {
-      if (size) {
-        const queried = sizes.get(size);
-        return queried != null && (queried.empty > 0 || queried.staged > 0);
-      }
-      return [...sizes.values()].some((counts) => counts.empty > 0 || counts.staged > 0);
-    })
-    .map(([aisle, sizes]) => {
-      const sizeCounts = [...sizes.entries()]
-        .map(([s, counts]) => ({ size: s, empty: counts.empty, staged: counts.staged, total: counts.total }))
-        .sort((a, b) => SIZE_ORDER.indexOf(a.size) - SIZE_ORDER.indexOf(b.size));
-      const totalEmpty = sizeCounts.reduce((sum, s) => sum + s.empty, 0);
-      return { aisle, totalEmpty, sizes: sizeCounts };
-    })
-    .sort((a, b) => {
-      // When a size was queried, sort by that size's own empty count — not the all-sizes
-      // total — so the default ordering matches what was actually searched for. Only the
-      // size-less (Storage-Code-only) case falls back to totalEmpty.
-      if (size) {
-        const av = a.sizes.find((s) => s.size === size)?.empty ?? 0;
-        const bv = b.sizes.find((s) => s.size === size)?.empty ?? 0;
-        return bv - av;
-      }
-      return b.totalEmpty - a.totalEmpty;
-    });
+	return [...byAisle.entries()]
+		.filter(([, sizes]) => {
+			if (size) {
+				const queried = sizes.get(size);
+				return queried != null && (queried.empty > 0 || queried.staged > 0);
+			}
+			return [...sizes.values()].some((counts) => counts.empty > 0 || counts.staged > 0);
+		})
+		.map(([aisle, sizes]) => {
+			const sizeCounts = [...sizes.entries()]
+				.map(([s, counts]) => ({
+					size: s,
+					empty: counts.empty,
+					staged: counts.staged,
+					total: counts.total,
+				}))
+				.sort((a, b) => SIZE_ORDER.indexOf(a.size) - SIZE_ORDER.indexOf(b.size));
+			const totalEmpty = sizeCounts.reduce((sum, s) => sum + s.empty, 0);
+			return { aisle, totalEmpty, sizes: sizeCounts };
+		})
+		.sort((a, b) => {
+			// When a size was queried, sort by that size's own empty count — not the all-sizes
+			// total — so the default ordering matches what was actually searched for. Only the
+			// size-less (Storage-Code-only) case falls back to totalEmpty.
+			if (size) {
+				const av = a.sizes.find((s) => s.size === size)?.empty ?? 0;
+				const bv = b.sizes.find((s) => s.size === size)?.empty ?? 0;
+				return bv - av;
+			}
+			return b.totalEmpty - a.totalEmpty;
+		});
 }
 
 /**
@@ -361,89 +402,108 @@ async function getLocationsEmptyByAisle(req: HttpRequest): Promise<unknown> {
  *   404 NOT_FOUND if the aisle has no location records
  */
 async function getLocationsEmptyByZone(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const aisleParam = params.get('aisle');
-  const storageCodeParam = params.get('storageCode');
-  const sizeParam = params.get('size');
-  if (!aisleParam) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
-  const aisle = parseInt(aisleParam, 10);
-  if (isNaN(aisle)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  const storageCode = storageCodeParam ? storageCodeParam.toUpperCase() : null;
-  const size = sizeParam ? sizeParam.toUpperCase() : null;
+	const params = new URL(req.url).searchParams;
+	const aisleParam = params.get('aisle');
+	const storageCodeParam = params.get('storageCode');
+	const sizeParam = params.get('size');
+	if (!aisleParam) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
+	const aisle = parseInt(aisleParam, 10);
+	if (isNaN(aisle)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const storageCode = storageCodeParam ? storageCodeParam.toUpperCase() : null;
+	const size = sizeParam ? sizeParam.toUpperCase() : null;
 
-  const locations = await prisma.location.findMany({ where: { aisle, deleted: false } });
-  if (locations.length === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const locations = await prisma.location.findMany({ where: { aisle, deleted: false } });
+	if (locations.length === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  // Grid: one representative cell per (level, zone, side) group. Every location in a group
-  // shares its zone setting except Not For Storage carve-outs (Location Setup, #143), so a
-  // carve-out is only used as the representative when the whole group is carved out —
-  // otherwise one carved-out bin would repaint its whole zone cell as XO.
-  interface CellGroup { zone: number; side: 'odd' | 'even'; storageCode: string; size: string; contraction: boolean }
-  const levelMap = new Map<number, Map<string, CellGroup>>();
-  for (const loc of locations) {
-    const side = sideOf(loc.bin);
-    const posKey = `${loc.zone}-${side}`;
-    if (!levelMap.has(loc.level)) levelMap.set(loc.level, new Map());
-    const cells = levelMap.get(loc.level)!;
-    const current = cells.get(posKey);
-    if (!current || (isNotForStorage(current.storageCode) && !isNotForStorage(loc.storageCode))) {
-      cells.set(posKey, { zone: loc.zone, side, storageCode: loc.storageCode, size: loc.size, contraction: loc.contraction });
-    }
-  }
-  const levels = [...levelMap.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([level, cells]) => ({ level, cells: [...cells.values()] }));
+	// Grid: one representative cell per (level, zone, side) group. Every location in a group
+	// shares its zone setting except Not For Storage carve-outs (Location Setup, #143), so a
+	// carve-out is only used as the representative when the whole group is carved out —
+	// otherwise one carved-out bin would repaint its whole zone cell as XO.
+	interface CellGroup {
+		zone: number;
+		side: 'odd' | 'even';
+		storageCode: string;
+		size: string;
+		contraction: boolean;
+	}
+	const levelMap = new Map<number, Map<string, CellGroup>>();
+	for (const loc of locations) {
+		const side = sideOf(loc.bin);
+		const posKey = `${loc.zone}-${side}`;
+		if (!levelMap.has(loc.level)) levelMap.set(loc.level, new Map());
+		const cells = levelMap.get(loc.level)!;
+		const current = cells.get(posKey);
+		if (!current || (isNotForStorage(current.storageCode) && !isNotForStorage(loc.storageCode))) {
+			cells.set(posKey, {
+				zone: loc.zone,
+				side,
+				storageCode: loc.storageCode,
+				size: loc.size,
+				contraction: loc.contraction,
+			});
+		}
+	}
+	const levels = [...levelMap.entries()]
+		.sort(([a], [b]) => a - b)
+		.map(([level, cells]) => ({ level, cells: [...cells.values()] }));
 
-  // Zone summary: EMPTY/STAGED counts by StorageCode-Size, independently narrowed by
-  // storageCode and/or size when either is provided, excluding contracted or held
-  // locations (GitHub #91 — matches findNextLocation/findNextStagingLocation's own
-  // eligibility filter: Hold Outbound doesn't block, everything else does).
-  interface Breakdown { storageCode: string; size: string; empty: number; staged: number }
-  const zoneMap = new Map<number, Map<string, Breakdown>>();
-  for (const loc of locations) {
-    if (storageCode && loc.storageCode.toUpperCase() !== storageCode) continue;
-    if (size && loc.size.toUpperCase() !== size) continue;
-    if (!countsAsOpenCapacity(loc)) continue; // location acceptance policy (#212)
-    if (!zoneMap.has(loc.zone)) zoneMap.set(loc.zone, new Map());
-    const breakdown = zoneMap.get(loc.zone)!;
-    const bdKey = `${loc.storageCode}-${loc.size}`;
-    if (!breakdown.has(bdKey)) {
-      breakdown.set(bdKey, { storageCode: loc.storageCode, size: loc.size, empty: 0, staged: 0 });
-    }
-    const entry = breakdown.get(bdKey)!;
-    if (loc.status === 'EMPTY') entry.empty++;
-    else entry.staged++;
-  }
-  const zoneSummary = [...zoneMap.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([zone, breakdown]) => ({
-      zone,
-      breakdown: [...breakdown.values()].sort((a, b) => SIZE_ORDER.indexOf(a.size) - SIZE_ORDER.indexOf(b.size)),
-    }));
+	// Zone summary: EMPTY/STAGED counts by StorageCode-Size, independently narrowed by
+	// storageCode and/or size when either is provided, excluding contracted or held
+	// locations (GitHub #91 — matches findNextLocation/findNextStagingLocation's own
+	// eligibility filter: Hold Outbound doesn't block, everything else does).
+	interface Breakdown {
+		storageCode: string;
+		size: string;
+		empty: number;
+		staged: number;
+	}
+	const zoneMap = new Map<number, Map<string, Breakdown>>();
+	for (const loc of locations) {
+		if (storageCode && loc.storageCode.toUpperCase() !== storageCode) continue;
+		if (size && loc.size.toUpperCase() !== size) continue;
+		if (!countsAsOpenCapacity(loc)) continue; // location acceptance policy (#212)
+		if (!zoneMap.has(loc.zone)) zoneMap.set(loc.zone, new Map());
+		const breakdown = zoneMap.get(loc.zone)!;
+		const bdKey = `${loc.storageCode}-${loc.size}`;
+		if (!breakdown.has(bdKey)) {
+			breakdown.set(bdKey, { storageCode: loc.storageCode, size: loc.size, empty: 0, staged: 0 });
+		}
+		const entry = breakdown.get(bdKey)!;
+		if (loc.status === 'EMPTY') entry.empty++;
+		else entry.staged++;
+	}
+	const zoneSummary = [...zoneMap.entries()]
+		.sort(([a], [b]) => a - b)
+		.map(([zone, breakdown]) => ({
+			zone,
+			breakdown: [...breakdown.values()].sort(
+				(a, b) => SIZE_ORDER.indexOf(a.size) - SIZE_ORDER.indexOf(b.size)
+			),
+		}));
 
-  // Per-zone bin range (min/max bin across both sides) — bin numbering is level-invariant
-  // within a zone, so one pass over every location is enough. Feeds ELZ's "BINS: {max} - {min}"
-  // header line (v1.6.5); descending since Zone 1 is conventionally the highest-numbered
-  // bins (see seed.ts's getZone128/getZone192).
-  const zoneBinsMap = new Map<number, { min: number; max: number }>();
-  for (const loc of locations) {
-    const existing = zoneBinsMap.get(loc.zone);
-    if (!existing) {
-      zoneBinsMap.set(loc.zone, { min: loc.bin, max: loc.bin });
-    } else {
-      if (loc.bin < existing.min) existing.min = loc.bin;
-      if (loc.bin > existing.max) existing.max = loc.bin;
-    }
-  }
-  const zoneBinRanges = [...zoneBinsMap.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([zone, { min, max }]) => ({ zone, minBin: min, maxBin: max }));
+	// Per-zone bin range (min/max bin across both sides) — bin numbering is level-invariant
+	// within a zone, so one pass over every location is enough. Feeds ELZ's "BINS: {max} - {min}"
+	// header line (v1.6.5); descending since Zone 1 is conventionally the highest-numbered
+	// bins (see seed.ts's getZone128/getZone192).
+	const zoneBinsMap = new Map<number, { min: number; max: number }>();
+	for (const loc of locations) {
+		const existing = zoneBinsMap.get(loc.zone);
+		if (!existing) {
+			zoneBinsMap.set(loc.zone, { min: loc.bin, max: loc.bin });
+		} else {
+			if (loc.bin < existing.min) existing.min = loc.bin;
+			if (loc.bin > existing.max) existing.max = loc.bin;
+		}
+	}
+	const zoneBinRanges = [...zoneBinsMap.entries()]
+		.sort(([a], [b]) => a - b)
+		.map(([zone, { min, max }]) => ({ zone, minBin: min, maxBin: max }));
 
-  return { aisle, levels, zoneSummary, zoneBinRanges };
+	return { aisle, levels, zoneSummary, zoneBinRanges };
 }
 
 // ── Range Hold (issue #14) ────────────────────────────────────────────────────
@@ -458,56 +518,79 @@ async function getLocationsEmptyByZone(req: HttpRequest): Promise<unknown> {
 const RANGE_FLOOR_ROLE: Role = 'IM';
 
 interface RangeParams {
-  aisle: number; startBin: number; endBin: number; binSide: 'ALL' | 'ODD' | 'EVEN';
-  // Optional Level range (both present or both absent) — absent means every level in the
-  // matching bins, the original single-aisle-and-bins-only design. See WLH fix item 03:
-  // added after the original design doc explicitly excluded Level entry for simplicity.
-  startLevel?: number; endLevel?: number;
+	aisle: number;
+	startBin: number;
+	endBin: number;
+	binSide: 'ALL' | 'ODD' | 'EVEN';
+	// Optional Level range (both present or both absent) — absent means every level in the
+	// matching bins, the original single-aisle-and-bins-only design. See WLH fix item 03:
+	// added after the original design doc explicitly excluded Level entry for simplicity.
+	startLevel?: number;
+	endLevel?: number;
 }
 
 /** Parses and validates the range-request fields shared by all three range endpoints. */
 function parseRangeParams(raw: {
-  aisle?: unknown; startBin?: unknown; endBin?: unknown; binSide?: unknown;
-  startLevel?: unknown; endLevel?: unknown;
+	aisle?: unknown;
+	startBin?: unknown;
+	endBin?: unknown;
+	binSide?: unknown;
+	startLevel?: unknown;
+	endLevel?: unknown;
 }): RangeParams {
-  const aisle = typeof raw.aisle === 'number' ? raw.aisle : NaN;
-  const startBin = typeof raw.startBin === 'number' ? raw.startBin : NaN;
-  const endBin = typeof raw.endBin === 'number' ? raw.endBin : NaN;
-  const binSide = raw.binSide === 'ODD' || raw.binSide === 'EVEN' ? raw.binSide : 'ALL';
-  if (!Number.isInteger(aisle) || !Number.isInteger(startBin) || !Number.isInteger(endBin) || startBin > endBin) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const aisle = typeof raw.aisle === 'number' ? raw.aisle : NaN;
+	const startBin = typeof raw.startBin === 'number' ? raw.startBin : NaN;
+	const endBin = typeof raw.endBin === 'number' ? raw.endBin : NaN;
+	const binSide = raw.binSide === 'ODD' || raw.binSide === 'EVEN' ? raw.binSide : 'ALL';
+	if (
+		!Number.isInteger(aisle) ||
+		!Number.isInteger(startBin) ||
+		!Number.isInteger(endBin) ||
+		startBin > endBin
+	) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  const hasStartLevel = raw.startLevel !== undefined && raw.startLevel !== null;
-  const hasEndLevel = raw.endLevel !== undefined && raw.endLevel !== null;
-  if (!hasStartLevel && !hasEndLevel) {
-    return { aisle, startBin, endBin, binSide };
-  }
-  const startLevel = typeof raw.startLevel === 'number' ? raw.startLevel : NaN;
-  const endLevel = typeof raw.endLevel === 'number' ? raw.endLevel : NaN;
-  if (!hasStartLevel || !hasEndLevel || !Number.isInteger(startLevel) || !Number.isInteger(endLevel) || startLevel > endLevel) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
-  return { aisle, startBin, endBin, binSide, startLevel, endLevel };
+	const hasStartLevel = raw.startLevel !== undefined && raw.startLevel !== null;
+	const hasEndLevel = raw.endLevel !== undefined && raw.endLevel !== null;
+	if (!hasStartLevel && !hasEndLevel) {
+		return { aisle, startBin, endBin, binSide };
+	}
+	const startLevel = typeof raw.startLevel === 'number' ? raw.startLevel : NaN;
+	const endLevel = typeof raw.endLevel === 'number' ? raw.endLevel : NaN;
+	if (
+		!hasStartLevel ||
+		!hasEndLevel ||
+		!Number.isInteger(startLevel) ||
+		!Number.isInteger(endLevel) ||
+		startLevel > endLevel
+	) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
+	return { aisle, startBin, endBin, binSide, startLevel, endLevel };
 }
 
 /** Builds the Prisma `level` where-clause fragment for a range's optional Level filter —
  *  `{}` (no filter, every level) when Level wasn't specified. */
-function levelFilter({ startLevel, endLevel }: RangeParams): { level?: { gte: number; lte: number } } {
-  return startLevel !== undefined && endLevel !== undefined ? { level: { gte: startLevel, lte: endLevel } } : {};
+function levelFilter({ startLevel, endLevel }: RangeParams): {
+	level?: { gte: number; lte: number };
+} {
+	return startLevel !== undefined && endLevel !== undefined
+		? { level: { gte: startLevel, lte: endLevel } }
+		: {};
 }
 
 /** Builds the explicit list of bin numbers in [startBin, endBin] matching the side filter —
  *  passed to Prisma as `bin: { in: bins }`, since side (odd/even) can't be expressed as a
  *  Prisma `where` predicate directly. */
 function binsInRange({ startBin, endBin, binSide }: RangeParams): number[] {
-  const bins: number[] = [];
-  for (let b = startBin; b <= endBin; b++) {
-    if (binSide === 'ODD' && b % 2 === 0) continue;
-    if (binSide === 'EVEN' && b % 2 !== 0) continue;
-    bins.push(b);
-  }
-  return bins;
+	const bins: number[] = [];
+	for (let b = startBin; b <= endBin; b++) {
+		if (binSide === 'ODD' && b % 2 === 0) continue;
+		if (binSide === 'EVEN' && b % 2 !== 0) continue;
+		bins.push(b);
+	}
+	return bins;
 }
 
 /**
@@ -521,21 +604,23 @@ function binsInRange({ startBin, endBin, binSide }: RangeParams): number[] {
  * @throws 400 INVALID_INPUT for a bad range; 403 FORBIDDEN if caller is below IM
  */
 async function getRangeLocationCount(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
-  requireRole(auth, RANGE_FLOOR_ROLE);
+	const auth = await requireAuth(req);
+	requireRole(auth, RANGE_FLOOR_ROLE);
 
-  const params = new URL(req.url).searchParams;
-  const range = parseRangeParams({
-    aisle: params.has('aisle') ? Number(params.get('aisle')) : undefined,
-    startBin: params.has('startBin') ? Number(params.get('startBin')) : undefined,
-    endBin: params.has('endBin') ? Number(params.get('endBin')) : undefined,
-    binSide: params.get('binSide') ?? undefined,
-    startLevel: params.has('startLevel') ? Number(params.get('startLevel')) : undefined,
-    endLevel: params.has('endLevel') ? Number(params.get('endLevel')) : undefined,
-  });
+	const params = new URL(req.url).searchParams;
+	const range = parseRangeParams({
+		aisle: params.has('aisle') ? Number(params.get('aisle')) : undefined,
+		startBin: params.has('startBin') ? Number(params.get('startBin')) : undefined,
+		endBin: params.has('endBin') ? Number(params.get('endBin')) : undefined,
+		binSide: params.get('binSide') ?? undefined,
+		startLevel: params.has('startLevel') ? Number(params.get('startLevel')) : undefined,
+		endLevel: params.has('endLevel') ? Number(params.get('endLevel')) : undefined,
+	});
 
-  const total = await prisma.location.count({ where: { aisle: range.aisle, bin: { in: binsInRange(range) }, ...levelFilter(range) } });
-  return { total };
+	const total = await prisma.location.count({
+		where: { aisle: range.aisle, bin: { in: binsInRange(range) }, ...levelFilter(range) },
+	});
+	return { total };
 }
 
 type ReleaseOutcome = 'released' | 'downgraded' | 'blocked' | 'untouched';
@@ -561,68 +646,95 @@ type ReleaseOutcome = 'released' | 'downgraded' | 'blocked' | 'untouched';
  *   type's own single-location role requirement
  */
 async function placeRangeHold(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
-  requireRole(auth, RANGE_FLOOR_ROLE);
+	const auth = await requireAuth(req);
+	requireRole(auth, RANGE_FLOOR_ROLE);
 
-  const body = await req.json() as {
-    aisle?: unknown; startBin?: unknown; endBin?: unknown; binSide?: unknown;
-    startLevel?: unknown; endLevel?: unknown; holdType?: string;
-    reasonPrefix?: string; reasonNumber?: string;
-  };
-  const range = parseRangeParams(body);
-  if (!isHoldCategory(body.holdType) || !body.reasonPrefix || !body.reasonNumber) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
-  requireRole(auth, HOLD_PLACE_MIN_ROLE[body.holdType]);
-  await validateReasonCode(auth.zNumber, auth.role, 'HOLD', body.reasonPrefix, body.reasonNumber);
+	const body = (await req.json()) as {
+		aisle?: unknown;
+		startBin?: unknown;
+		endBin?: unknown;
+		binSide?: unknown;
+		startLevel?: unknown;
+		endLevel?: unknown;
+		holdType?: string;
+		reasonPrefix?: string;
+		reasonNumber?: string;
+	};
+	const range = parseRangeParams(body);
+	if (!isHoldCategory(body.holdType) || !body.reasonPrefix || !body.reasonNumber) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
+	requireRole(auth, HOLD_PLACE_MIN_ROLE[body.holdType]);
+	await validateReasonCode(auth.zNumber, auth.role, 'HOLD', body.reasonPrefix, body.reasonNumber);
 
-  const bins = binsInRange(range);
-  const levels = levelFilter(range);
+	const bins = binsInRange(range);
+	const levels = levelFilter(range);
 
-  // Snapshot every bucket's count BEFORE any writes — updating bucket-by-bucket in a single
-  // pass would let an earlier write (e.g. null → HOLD_IN) get counted *again* by a later
-  // bucket in the same request whose existing-value happens to equal what was just written
-  // (exactly HOLD_IN here), double-counting those rows. Counting everything up front against
-  // the pre-write state, then applying writes from that frozen snapshot, avoids it.
-  const buckets: { existing: HoldCategory | null; count: number }[] = [];
-  for (const existing of [null, 'HOLD_IN', 'HOLD_OUT', 'HOLD_BOTH', 'HOLD_PERM'] as const) {
-    const count = await prisma.location.count({ where: { aisle: range.aisle, bin: { in: bins }, ...levels, holdCategory: existing } });
-    if (count > 0) buckets.push({ existing, count });
-  }
+	// Snapshot every bucket's count BEFORE any writes — updating bucket-by-bucket in a single
+	// pass would let an earlier write (e.g. null → HOLD_IN) get counted *again* by a later
+	// bucket in the same request whose existing-value happens to equal what was just written
+	// (exactly HOLD_IN here), double-counting those rows. Counting everything up front against
+	// the pre-write state, then applying writes from that frozen snapshot, avoids it.
+	const buckets: { existing: HoldCategory | null; count: number }[] = [];
+	for (const existing of [null, 'HOLD_IN', 'HOLD_OUT', 'HOLD_BOTH', 'HOLD_PERM'] as const) {
+		const count = await prisma.location.count({
+			where: { aisle: range.aisle, bin: { in: bins }, ...levels, holdCategory: existing },
+		});
+		if (count > 0) buckets.push({ existing, count });
+	}
 
-  let placed = 0, upgraded = 0, blocked = 0;
-  const breakdown: { existing: HoldCategory | null; next: HoldCategory; outcome: RangePlaceOutcome; count: number }[] = [];
-  let reservationsCleared = 0;
-  for (const { existing, count } of buckets) {
-    const { next, outcome } = resolveRangePlace(body.holdType, existing);
-    breakdown.push({ existing, next, outcome, count });
-    if (outcome === 'blocked') {
-      blocked += count;
-      continue;
-    }
-    // Logic Gate applyRangeHoldBucket (#211): sets the bucket's hold and clears any RESERVED
-    // location's reservation (forced EMPTY, #209) in one transaction.
-    const bucketWhere = { aisle: range.aisle, bin: { in: bins }, ...levels, holdCategory: existing };
-    reservationsCleared += (await applyRangeHoldBucket(bucketWhere, next)).reservationsCleared;
-    if (outcome === 'upgraded') upgraded += count; else placed += count;
-  }
-  const total = placed + upgraded + blocked;
+	let placed = 0,
+		upgraded = 0,
+		blocked = 0;
+	const breakdown: {
+		existing: HoldCategory | null;
+		next: HoldCategory;
+		outcome: RangePlaceOutcome;
+		count: number;
+	}[] = [];
+	let reservationsCleared = 0;
+	for (const { existing, count } of buckets) {
+		const { next, outcome } = resolveRangePlace(body.holdType, existing);
+		breakdown.push({ existing, next, outcome, count });
+		if (outcome === 'blocked') {
+			blocked += count;
+			continue;
+		}
+		// Logic Gate applyRangeHoldBucket (#211): sets the bucket's hold and clears any RESERVED
+		// location's reservation (forced EMPTY, #209) in one transaction.
+		const bucketWhere = {
+			aisle: range.aisle,
+			bin: { in: bins },
+			...levels,
+			holdCategory: existing,
+		};
+		reservationsCleared += (await applyRangeHoldBucket(bucketWhere, next)).reservationsCleared;
+		if (outcome === 'upgraded') upgraded += count;
+		else placed += count;
+	}
+	const total = placed + upgraded + blocked;
 
-  await writeLog({
-    userId: auth.zNumber,
-    actionType: 'RANGE_HOLD',
-    locationAisle: range.aisle,
-    reasonPrefix: body.reasonPrefix,
-    reasonNumber: body.reasonNumber,
-    details: {
-      startBin: range.startBin, endBin: range.endBin, binSide: range.binSide,
-      startLevel: range.startLevel, endLevel: range.endLevel,
-      holdType: body.holdType, placed, upgraded, blocked,
-      reservationsCleared,
-    },
-  });
+	await writeLog({
+		userId: auth.zNumber,
+		actionType: 'RANGE_HOLD',
+		locationAisle: range.aisle,
+		reasonPrefix: body.reasonPrefix,
+		reasonNumber: body.reasonNumber,
+		details: {
+			startBin: range.startBin,
+			endBin: range.endBin,
+			binSide: range.binSide,
+			startLevel: range.startLevel,
+			endLevel: range.endLevel,
+			holdType: body.holdType,
+			placed,
+			upgraded,
+			blocked,
+			reservationsCleared,
+		},
+	});
 
-  return { total, placed, upgraded, blocked, breakdown };
+	return { total, placed, upgraded, blocked, breakdown };
 }
 
 /**
@@ -654,62 +766,89 @@ async function placeRangeHold(req: HttpRequest): Promise<unknown> {
  *   403 FORBIDDEN if caller is below IM
  */
 async function releaseRangeHold(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
-  requireRole(auth, RANGE_FLOOR_ROLE);
+	const auth = await requireAuth(req);
+	requireRole(auth, RANGE_FLOOR_ROLE);
 
-  const body = await req.json() as {
-    aisle?: unknown; startBin?: unknown; endBin?: unknown; binSide?: unknown;
-    startLevel?: unknown; endLevel?: unknown; holdType?: string;
-  };
-  const range = parseRangeParams(body);
-  if (!isHoldCategory(body.holdType)) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
-  const bins = binsInRange(range);
-  const levels = levelFilter(range);
+	const body = (await req.json()) as {
+		aisle?: unknown;
+		startBin?: unknown;
+		endBin?: unknown;
+		binSide?: unknown;
+		startLevel?: unknown;
+		endLevel?: unknown;
+		holdType?: string;
+	};
+	const range = parseRangeParams(body);
+	if (!isHoldCategory(body.holdType)) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
+	const bins = binsInRange(range);
+	const levels = levelFilter(range);
 
-  // Snapshot every bucket's count BEFORE any writes — see placeRangeHold's identical
-  // comment for why (a downgrade's write target could otherwise be double-counted by a
-  // later bucket in the same pass whose existing-value happens to match).
-  const buckets: { existing: 'HOLD_IN' | 'HOLD_OUT' | 'HOLD_BOTH' | 'HOLD_PERM'; count: number }[] = [];
-  for (const existing of ['HOLD_IN', 'HOLD_OUT', 'HOLD_BOTH', 'HOLD_PERM'] as const) {
-    const count = await prisma.location.count({ where: { aisle: range.aisle, bin: { in: bins }, ...levels, holdCategory: existing } });
-    if (count > 0) buckets.push({ existing, count });
-  }
+	// Snapshot every bucket's count BEFORE any writes — see placeRangeHold's identical
+	// comment for why (a downgrade's write target could otherwise be double-counted by a
+	// later bucket in the same pass whose existing-value happens to match).
+	const buckets: { existing: 'HOLD_IN' | 'HOLD_OUT' | 'HOLD_BOTH' | 'HOLD_PERM'; count: number }[] =
+		[];
+	for (const existing of ['HOLD_IN', 'HOLD_OUT', 'HOLD_BOTH', 'HOLD_PERM'] as const) {
+		const count = await prisma.location.count({
+			where: { aisle: range.aisle, bin: { in: bins }, ...levels, holdCategory: existing },
+		});
+		if (count > 0) buckets.push({ existing, count });
+	}
 
-  let released = 0, downgraded = 0, blocked = 0, untouched = 0;
-  const breakdown: { existing: string; next: string | null; outcome: ReleaseOutcome; count: number }[] = [];
-  for (const { existing, count } of buckets) {
-    const { next, outcome } = resolveRangeRelease(body.holdType, existing);
+	let released = 0,
+		downgraded = 0,
+		blocked = 0,
+		untouched = 0;
+	const breakdown: {
+		existing: string;
+		next: string | null;
+		outcome: ReleaseOutcome;
+		count: number;
+	}[] = [];
+	for (const { existing, count } of buckets) {
+		const { next, outcome } = resolveRangeRelease(body.holdType, existing);
 
-    if (outcome === 'untouched') {
-      untouched += count;
-      breakdown.push({ existing, next, outcome, count });
-      continue;
-    }
-    if (!hasMinRole(auth.role, HOLD_REMOVE_MIN_ROLE[existing])) {
-      blocked += count;
-      breakdown.push({ existing, next: existing, outcome: 'blocked', count });
-      continue;
-    }
-    await applyRangeReleaseBucket({ aisle: range.aisle, bin: { in: bins }, ...levels, holdCategory: existing }, next);
-    breakdown.push({ existing, next, outcome, count });
-    if (outcome === 'downgraded') downgraded += count; else released += count;
-  }
-  const total = released + downgraded + blocked + untouched;
+		if (outcome === 'untouched') {
+			untouched += count;
+			breakdown.push({ existing, next, outcome, count });
+			continue;
+		}
+		if (!hasMinRole(auth.role, HOLD_REMOVE_MIN_ROLE[existing])) {
+			blocked += count;
+			breakdown.push({ existing, next: existing, outcome: 'blocked', count });
+			continue;
+		}
+		await applyRangeReleaseBucket(
+			{ aisle: range.aisle, bin: { in: bins }, ...levels, holdCategory: existing },
+			next
+		);
+		breakdown.push({ existing, next, outcome, count });
+		if (outcome === 'downgraded') downgraded += count;
+		else released += count;
+	}
+	const total = released + downgraded + blocked + untouched;
 
-  await writeLog({
-    userId: auth.zNumber,
-    actionType: 'RANGE_REL',
-    locationAisle: range.aisle,
-    details: {
-      startBin: range.startBin, endBin: range.endBin, binSide: range.binSide,
-      startLevel: range.startLevel, endLevel: range.endLevel,
-      holdType: body.holdType, released, downgraded, blocked, untouched,
-    },
-  });
+	await writeLog({
+		userId: auth.zNumber,
+		actionType: 'RANGE_REL',
+		locationAisle: range.aisle,
+		details: {
+			startBin: range.startBin,
+			endBin: range.endBin,
+			binSide: range.binSide,
+			startLevel: range.startLevel,
+			endLevel: range.endLevel,
+			holdType: body.holdType,
+			released,
+			downgraded,
+			blocked,
+			untouched,
+		},
+	});
 
-  return { total, released, downgraded, blocked, untouched, breakdown };
+	return { total, released, downgraded, blocked, untouched, breakdown };
 }
 
 // ── PATCH /api/locations/:id/hold ─────────────────────────────────────────────
@@ -733,57 +872,65 @@ async function releaseRangeHold(req: HttpRequest): Promise<unknown> {
  *   404 NOT_FOUND if the location doesn't exist
  */
 async function placeHold(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
+	const auth = await requireAuth(req);
 
-  const full = parseFullLocationBarcode(req.params.id ?? '');
-  if (!full) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const full = parseFullLocationBarcode(req.params.id ?? '');
+	if (!full) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const body = await req.json() as { holdType?: string; reasonPrefix?: string; reasonNumber?: string };
-  if (!isHoldCategory(body.holdType) || !body.reasonPrefix || !body.reasonNumber) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const body = (await req.json()) as {
+		holdType?: string;
+		reasonPrefix?: string;
+		reasonNumber?: string;
+	};
+	if (!isHoldCategory(body.holdType) || !body.reasonPrefix || !body.reasonNumber) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  requireRole(auth, HOLD_PLACE_MIN_ROLE[body.holdType]);
-  await validateReasonCode(auth.zNumber, auth.role, 'HOLD', body.reasonPrefix, body.reasonNumber);
+	requireRole(auth, HOLD_PLACE_MIN_ROLE[body.holdType]);
+	await validateReasonCode(auth.zNumber, auth.role, 'HOLD', body.reasonPrefix, body.reasonNumber);
 
-  const location = await prisma.location.findUnique({
-    where: { LocationID: { aisle: full.aisle, bin: full.bin, level: full.level } },
-  });
-  if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const location = await prisma.location.findUnique({
+		where: { LocationID: { aisle: full.aisle, bin: full.bin, level: full.level } },
+	});
+	if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const previousHoldType = location.holdCategory;
+	const previousHoldType = location.holdCategory;
 
-  // Changing a location to a *different* hold type is equivalent to removing whatever's
-  // currently on it — a role that can't remove the existing hold shouldn't be able to route
-  // around that gate by placing a different type instead (e.g. a sub-Lead role could
-  // otherwise replace an existing Hold Permanent with Hold Both, despite never having
-  // permission to remove the Perm hold, since Hold Both's own placeRole is WORKER). Re-
-  // placing the *same* type isn't a change, so it's exempt from this check.
-  const transition = holdTransition(isHoldCategory(previousHoldType) ? previousHoldType : null, body.holdType, auth.role);
-  if (transition.kind === 'deny') {
-    throw Object.assign(new Error(transition.code), { status: transition.httpStatus });
-  }
+	// Changing a location to a *different* hold type is equivalent to removing whatever's
+	// currently on it — a role that can't remove the existing hold shouldn't be able to route
+	// around that gate by placing a different type instead (e.g. a sub-Lead role could
+	// otherwise replace an existing Hold Permanent with Hold Both, despite never having
+	// permission to remove the Perm hold, since Hold Both's own placeRole is WORKER). Re-
+	// placing the *same* type isn't a change, so it's exempt from this check.
+	const transition = holdTransition(
+		isHoldCategory(previousHoldType) ? previousHoldType : null,
+		body.holdType,
+		auth.role
+	);
+	if (transition.kind === 'deny') {
+		throw Object.assign(new Error(transition.code), { status: transition.httpStatus });
+	}
 
-  // Logic Gate placeHold (#211): writes the hold and, on a RESERVED location, clears its
-  // reservation (forced EMPTY) in one transaction.
-  await placeHoldAt({ aisle: full.aisle, bin: full.bin, level: full.level }, body.holdType);
+	// Logic Gate placeHold (#211): writes the hold and, on a RESERVED location, clears its
+	// reservation (forced EMPTY) in one transaction.
+	await placeHoldAt({ aisle: full.aisle, bin: full.bin, level: full.level }, body.holdType);
 
-  await writeLog({
-    userId: auth.zNumber,
-    actionType: 'HOLD_PLACE',
-    locationAisle: full.aisle,
-    locationBin:   full.bin,
-    locationLevel: full.level,
-    reasonPrefix: body.reasonPrefix,
-    reasonNumber: body.reasonNumber,
-    details: { holdType: body.holdType, previousHoldType },
-  });
+	await writeLog({
+		userId: auth.zNumber,
+		actionType: 'HOLD_PLACE',
+		locationAisle: full.aisle,
+		locationBin: full.bin,
+		locationLevel: full.level,
+		reasonPrefix: body.reasonPrefix,
+		reasonNumber: body.reasonNumber,
+		details: { holdType: body.holdType, previousHoldType },
+	});
 
-  return {
-    locationId: formatLocationId(full.aisle, full.bin, full.level),
-    holdType: body.holdType,
-    previousHoldType,
-  };
+	return {
+		locationId: formatLocationId(full.aisle, full.bin, full.level),
+		holdType: body.holdType,
+		previousHoldType,
+	};
 }
 
 // ── DELETE /api/locations/:id/hold ────────────────────────────────────────────
@@ -801,33 +948,34 @@ async function placeHold(req: HttpRequest): Promise<unknown> {
  *   409 NO_HOLD if the location has no active hold to remove
  */
 async function removeHold(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
+	const auth = await requireAuth(req);
 
-  const full = parseFullLocationBarcode(req.params.id ?? '');
-  if (!full) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const full = parseFullLocationBarcode(req.params.id ?? '');
+	if (!full) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const location = await prisma.location.findUnique({
-    where: { LocationID: { aisle: full.aisle, bin: full.bin, level: full.level } },
-  });
-  if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-  if (!isHoldCategory(location.holdCategory)) throw Object.assign(new Error('NO_HOLD'), { status: 409 });
+	const location = await prisma.location.findUnique({
+		where: { LocationID: { aisle: full.aisle, bin: full.bin, level: full.level } },
+	});
+	if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	if (!isHoldCategory(location.holdCategory))
+		throw Object.assign(new Error('NO_HOLD'), { status: 409 });
 
-  requireRole(auth, HOLD_REMOVE_MIN_ROLE[location.holdCategory]);
+	requireRole(auth, HOLD_REMOVE_MIN_ROLE[location.holdCategory]);
 
-  const clearedHoldType = location.holdCategory;
+	const clearedHoldType = location.holdCategory;
 
-  await removeHoldAt({ aisle: full.aisle, bin: full.bin, level: full.level }); // Logic Gate (#211)
+	await removeHoldAt({ aisle: full.aisle, bin: full.bin, level: full.level }); // Logic Gate (#211)
 
-  await writeLog({
-    userId: auth.zNumber,
-    actionType: 'HOLD_CLEAR',
-    locationAisle: full.aisle,
-    locationBin:   full.bin,
-    locationLevel: full.level,
-    details: { clearedHoldType },
-  });
+	await writeLog({
+		userId: auth.zNumber,
+		actionType: 'HOLD_CLEAR',
+		locationAisle: full.aisle,
+		locationBin: full.bin,
+		locationLevel: full.level,
+		details: { clearedHoldType },
+	});
 
-  return { locationId: formatLocationId(full.aisle, full.bin, full.level), clearedHoldType };
+	return { locationId: formatLocationId(full.aisle, full.bin, full.level), clearedHoldType };
 }
 
 /**
@@ -851,151 +999,166 @@ async function removeHold(req: HttpRequest): Promise<unknown> {
  * @throws 400 INVALID_INPUT if `aisle` is missing or not numeric
  */
 async function checkAisleExists(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const aisleParam = new URL(req.url).searchParams.get('aisle');
-  if (!aisleParam || !/^\d+$/.test(aisleParam)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const aisleParam = new URL(req.url).searchParams.get('aisle');
+	if (!aisleParam || !/^\d+$/.test(aisleParam))
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const locations = await prisma.location.findMany({ where: { aisle: Number(aisleParam), deleted: false } });
+	const locations = await prisma.location.findMany({
+		where: { aisle: Number(aisleParam), deleted: false },
+	});
 
-  interface Breakdown { storageCode: string; size: string; empty: number; staged: number }
-  const breakdownMap = new Map<string, Breakdown>();
-  for (const loc of locations) {
-    if (!countsAsOpenCapacity(loc)) continue; // location acceptance policy (#212)
-    const bdKey = `${loc.storageCode}-${loc.size}`;
-    if (!breakdownMap.has(bdKey)) {
-      breakdownMap.set(bdKey, { storageCode: loc.storageCode, size: loc.size, empty: 0, staged: 0 });
-    }
-    const entry = breakdownMap.get(bdKey)!;
-    if (loc.status === 'EMPTY') entry.empty++;
-    else entry.staged++;
-  }
-  const breakdown = [...breakdownMap.values()].sort((a, b) => SIZE_ORDER.indexOf(a.size) - SIZE_ORDER.indexOf(b.size));
+	interface Breakdown {
+		storageCode: string;
+		size: string;
+		empty: number;
+		staged: number;
+	}
+	const breakdownMap = new Map<string, Breakdown>();
+	for (const loc of locations) {
+		if (!countsAsOpenCapacity(loc)) continue; // location acceptance policy (#212)
+		const bdKey = `${loc.storageCode}-${loc.size}`;
+		if (!breakdownMap.has(bdKey)) {
+			breakdownMap.set(bdKey, {
+				storageCode: loc.storageCode,
+				size: loc.size,
+				empty: 0,
+				staged: 0,
+			});
+		}
+		const entry = breakdownMap.get(bdKey)!;
+		if (loc.status === 'EMPTY') entry.empty++;
+		else entry.staged++;
+	}
+	const breakdown = [...breakdownMap.values()].sort(
+		(a, b) => SIZE_ORDER.indexOf(a.size) - SIZE_ORDER.indexOf(b.size)
+	);
 
-  return { exists: locations.length > 0, breakdown };
+	return { exists: locations.length > 0, breakdown };
 }
 
 app.http('getLocation', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  // {id:int} (not the unconstrained {id}) so this doesn't greedily swallow the literal
-  // locations/empty-by-aisle and locations/empty-by-zone routes below — location IDs are
-  // always digit strings (see parseLocationBarcode), so this is a non-breaking constraint.
-  route: 'locations/{id:int}',
-  handler: withHandler(getLocation),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	// {id:int} (not the unconstrained {id}) so this doesn't greedily swallow the literal
+	// locations/empty-by-aisle and locations/empty-by-zone routes below — location IDs are
+	// always digit strings (see parseLocationBarcode), so this is a non-breaking constraint.
+	route: 'locations/{id:int}',
+	handler: withHandler(getLocation),
 });
 
 app.http('checkAisleExists', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'locations/aisle-exists',
-  handler: withHandler(checkAisleExists),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'locations/aisle-exists',
+	handler: withHandler(checkAisleExists),
 });
 
 app.http('getStorageCodes', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'storage-codes',
-  handler: withHandler(getStorageCodes),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'storage-codes',
+	handler: withHandler(getStorageCodes),
 });
 
 app.http('getSizes', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'sizes',
-  handler: withHandler(getSizes),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'sizes',
+	handler: withHandler(getSizes),
 });
 
 app.http('getPrinters', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'printers',
-  handler: withHandler(getPrinters),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'printers',
+	handler: withHandler(getPrinters),
 });
 
 app.http('getWorkstations', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'workstations',
-  handler: withHandler(getWorkstations),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'workstations',
+	handler: withHandler(getWorkstations),
 });
 
 app.http('getLocationsEmptyByAisle', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'locations/empty-by-aisle',
-  handler: withHandler(getLocationsEmptyByAisle),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'locations/empty-by-aisle',
+	handler: withHandler(getLocationsEmptyByAisle),
 });
 
 app.http('getLocationsEmptyByZone', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'locations/empty-by-zone',
-  handler: withHandler(getLocationsEmptyByZone),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'locations/empty-by-zone',
+	handler: withHandler(getLocationsEmptyByZone),
 });
 
 app.http('placeHold', {
-  methods: ['PATCH'],
-  authLevel: 'anonymous',
-  route: 'locations/{id:int}/hold',
-  handler: withHandler(placeHold),
+	methods: ['PATCH'],
+	authLevel: 'anonymous',
+	route: 'locations/{id:int}/hold',
+	handler: withHandler(placeHold),
 });
 
 app.http('removeHold', {
-  methods: ['DELETE'],
-  authLevel: 'anonymous',
-  route: 'locations/{id:int}/hold',
-  handler: withHandler(removeHold),
+	methods: ['DELETE'],
+	authLevel: 'anonymous',
+	route: 'locations/{id:int}/hold',
+	handler: withHandler(removeHold),
 });
 
 app.http('getRangeLocationCount', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'locations/range-count',
-  handler: withHandler(getRangeLocationCount),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'locations/range-count',
+	handler: withHandler(getRangeLocationCount),
 });
 
 app.http('placeRangeHold', {
-  methods: ['PATCH'],
-  authLevel: 'anonymous',
-  route: 'locations/range-hold',
-  handler: withHandler(placeRangeHold),
+	methods: ['PATCH'],
+	authLevel: 'anonymous',
+	route: 'locations/range-hold',
+	handler: withHandler(placeRangeHold),
 });
 
 app.http('releaseRangeHold', {
-  methods: ['DELETE'],
-  authLevel: 'anonymous',
-  route: 'locations/range-hold',
-  handler: withHandler(releaseRangeHold),
+	methods: ['DELETE'],
+	authLevel: 'anonymous',
+	route: 'locations/range-hold',
+	handler: withHandler(releaseRangeHold),
 });
 
 // ─── Per-record audit trail (#90) ──────────────────────────────────────────
 
 async function getLocationActivity(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const locParam = req.params.locId ?? '';
-  const parsed = parseFullLocationBarcode(locParam);
-  if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const locParam = req.params.locId ?? '';
+	const parsed = parseFullLocationBarcode(locParam);
+	if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+	const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const entries = await prisma.activityLog.findMany({
-    where: {
-      locationAisle: parsed.aisle,
-      locationBin: parsed.bin,
-      locationLevel: parsed.level,
-      timestamp: { gte: thirtyDaysAgo },
-    },
-    orderBy: { timestamp: 'desc' },
-  });
+	const entries = await prisma.activityLog.findMany({
+		where: {
+			locationAisle: parsed.aisle,
+			locationBin: parsed.bin,
+			locationLevel: parsed.level,
+			timestamp: { gte: thirtyDaysAgo },
+		},
+		orderBy: { timestamp: 'desc' },
+	});
 
-  return entries.map(serializeActivityRow); // shared serializer (#218)
+	return entries.map(serializeActivityRow); // shared serializer (#218)
 }
 
 app.http('getLocationActivity', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'locations/{locId}/activity',
-  handler: withHandler(getLocationActivity),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'locations/{locId}/activity',
+	handler: withHandler(getLocationActivity),
 });

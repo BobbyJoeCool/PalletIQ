@@ -28,175 +28,197 @@ import { DpciEntry } from '../components/shared/DpciEntry';
  * See DevNotes/Screen-Specs/IID.md.
  */
 export function IIDPage() {
-  const { token, user } = useAuth();
-  const { clearMessage, showError } = useMessageBar();
-  const { hidePanel } = useNumpad();
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  // PAR (Pallet Reinstate) is IM+ only — same role check as PARPage.tsx itself. Gates the
-  // "Reinstate Pallet" hot button below; PARPage independently re-enforces this on its own
-  // side (Access Denied for sub-IM), so this is a UX convenience, not the actual gate.
-  const isIM = ['IM', 'LEAD', 'MANAGER', 'ADMIN'].includes(user?.role ?? '');
+	const { token, user } = useAuth();
+	const { clearMessage, showError } = useMessageBar();
+	const { hidePanel } = useNumpad();
+	const [searchParams] = useSearchParams();
+	const navigate = useNavigate();
+	// PAR (Pallet Reinstate) is IM+ only — same role check as PARPage.tsx itself. Gates the
+	// "Reinstate Pallet" hot button below; PARPage independently re-enforces this on its own
+	// side (Access Denied for sub-IM), so this is a UX convenience, not the actual gate.
+	const isIM = ['IM', 'LEAD', 'MANAGER', 'ADMIN'].includes(user?.role ?? '');
 
-  // Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
-  // IIDContext.tsx's own doc comment; mirrors LII/PII/ISI's identical pattern.
-  const { item, setItem } = useIID();
-  const [loading, setLoading] = useState(false);
+	// Session-level persistence (App-Wide screen-persistence item, v1.7.0) — see
+	// IIDContext.tsx's own doc comment; mirrors LII/PII/ISI's identical pattern.
+	const { item, setItem } = useIID();
+	const [loading, setLoading] = useState(false);
 
-  // Forward reference for dpciFields' onBeforeResolve (declared next) to clear the UPC
-  // field — upcFields itself isn't declared until after dpciFields (its own
-  // onBeforeResolve needs dpciFields.clear() already in scope), so this ref carries the
-  // reverse direction. Kept current via the useEffect near upcFields' own declaration.
-  // Same pattern as PARPage.tsx's focusVcpRef/clearUpcFieldRef.
-  const clearUpcFieldRef = useRef(() => {});
+	// Forward reference for dpciFields' onBeforeResolve (declared next) to clear the UPC
+	// field — upcFields itself isn't declared until after dpciFields (its own
+	// onBeforeResolve needs dpciFields.clear() already in scope), so this ref carries the
+	// reverse direction. Kept current via the useEffect near upcFields' own declaration.
+	// Same pattern as PARPage.tsx's focusVcpRef/clearUpcFieldRef.
+	const clearUpcFieldRef = useRef(() => {});
 
-  /** DPCI entry chain (issue #159, shared with PAR/ISI/PII's Edit mode) — looks up an
-   *  item by DPCI, clearing the UPC field on resolve attempt. On failure, the bad DPCI
-   *  stays visible in the three boxes (not cleared) so the worker can see what didn't
-   *  resolve. */
-  const dpciFields = useDpciFields<IIDItemData>({
-    fetch: useCallback((digits) => apiFetch<IIDItemData>(`/api/items/dpci/${digits}`, token!), [token]),
-    onBeforeResolve: useCallback(() => {
-      clearUpcFieldRef.current();
-      hidePanel();
-      clearMessage();
-      setLoading(true);
-    }, [hidePanel, clearMessage]),
-    onResolved: useCallback((data) => {
-      setItem(data);
-      setLoading(false);
-    }, [setItem]),
-    onNotFound: useCallback(() => {
-      showError('Item not found');
-      setItem(null);
-      setLoading(false);
-    }, [showError, setItem]),
-  });
-  const { focusDeptField } = dpciFields;
+	/** DPCI entry chain (issue #159, shared with PAR/ISI/PII's Edit mode) — looks up an
+	 *  item by DPCI, clearing the UPC field on resolve attempt. On failure, the bad DPCI
+	 *  stays visible in the three boxes (not cleared) so the worker can see what didn't
+	 *  resolve. */
+	const dpciFields = useDpciFields<IIDItemData>({
+		fetch: useCallback(
+			(digits) => apiFetch<IIDItemData>(`/api/items/dpci/${digits}`, token!),
+			[token]
+		),
+		onBeforeResolve: useCallback(() => {
+			clearUpcFieldRef.current();
+			hidePanel();
+			clearMessage();
+			setLoading(true);
+		}, [hidePanel, clearMessage]),
+		onResolved: useCallback(
+			(data) => {
+				setItem(data);
+				setLoading(false);
+			},
+			[setItem]
+		),
+		onNotFound: useCallback(() => {
+			showError('Item not found');
+			setItem(null);
+			setLoading(false);
+		}, [showError, setItem]),
+	});
+	const { focusDeptField } = dpciFields;
 
-  /** UPC entry field (issue #160, shared with ISI/PAR) — looks up an item by UPC, then
-   *  backfills the DPCI boxes with the resolved item's own DPCI (asymmetric with the
-   *  reverse direction — DPCI entry still clears UPC below, matching PAR's own
-   *  already-established rule, now the universal convention for this hook pairing; see
-   *  useUpcField's own doc comment). On failure, the bad UPC stays visible (not cleared)
-   *  so the worker can see what didn't resolve. */
-  const upcFields = useUpcField<IIDItemData>({
-    fetch: useCallback((upc) => apiFetch<IIDItemData>(`/api/items/upc/${encodeURIComponent(upc)}`, token!), [token]),
-    onBeforeResolve: useCallback(() => {
-      hidePanel();
-      clearMessage();
-      setLoading(true);
-    }, [hidePanel, clearMessage]),
-    onResolved: useCallback((data) => {
-      setItem(data);
-      dpciFields.setFromDpci(data.dpci);
-      setLoading(false);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [setItem]),
-    onNotFound: useCallback(() => {
-      showError('Item not found');
-      setItem(null);
-      setLoading(false);
-    }, [showError, setItem]),
-  });
-  useEffect(() => { clearUpcFieldRef.current = upcFields.clear; });
+	/** UPC entry field (issue #160, shared with ISI/PAR) — looks up an item by UPC, then
+	 *  backfills the DPCI boxes with the resolved item's own DPCI (asymmetric with the
+	 *  reverse direction — DPCI entry still clears UPC below, matching PAR's own
+	 *  already-established rule, now the universal convention for this hook pairing; see
+	 *  useUpcField's own doc comment). On failure, the bad UPC stays visible (not cleared)
+	 *  so the worker can see what didn't resolve. */
+	const upcFields = useUpcField<IIDItemData>({
+		fetch: useCallback(
+			(upc) => apiFetch<IIDItemData>(`/api/items/upc/${encodeURIComponent(upc)}`, token!),
+			[token]
+		),
+		onBeforeResolve: useCallback(() => {
+			hidePanel();
+			clearMessage();
+			setLoading(true);
+		}, [hidePanel, clearMessage]),
+		onResolved: useCallback(
+			(data) => {
+				setItem(data);
+				dpciFields.setFromDpci(data.dpci);
+				setLoading(false);
+			},
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+			[setItem]
+		),
+		onNotFound: useCallback(() => {
+			showError('Item not found');
+			setItem(null);
+			setLoading(false);
+		}, [showError, setItem]),
+	});
+	useEffect(() => {
+		clearUpcFieldRef.current = upcFields.clear;
+	});
 
+	useEffect(() => {
+		const id = setTimeout(() => focusDeptField(), 50);
+		return () => clearTimeout(id);
+		// Only ever focus Dept on mount — this screen doesn't reset/re-enter a "ready" state.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
-  useEffect(() => {
-    const id = setTimeout(() => focusDeptField(), 50);
-    return () => clearTimeout(id);
-    // Only ever focus Dept on mount — this screen doesn't reset/re-enter a "ready" state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+	// Pre-population via ?dpci= or ?upc= (issue #47 — DPCI/UPC chips elsewhere in the app
+	// navigate here via LiveId, same pattern as LII/WLH/PII's ?id=).
+	const dpciParam = searchParams.get('dpci');
+	const upcParam = searchParams.get('upc');
+	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount effect (URL ?dpci=/?upc= pre-population)
+		if (dpciParam) dpciFields.loadDpci(dpciParam);
+		else if (upcParam) upcFields.loadUpc(upcParam);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [dpciParam, upcParam]);
 
-  // Pre-population via ?dpci= or ?upc= (issue #47 — DPCI/UPC chips elsewhere in the app
-  // navigate here via LiveId, same pattern as LII/WLH/PII's ?id=).
-  const dpciParam = searchParams.get('dpci');
-  const upcParam = searchParams.get('upc');
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount effect (URL ?dpci=/?upc= pre-population)
-    if (dpciParam) dpciFields.loadDpci(dpciParam);
-    else if (upcParam) upcFields.loadUpc(upcParam);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dpciParam, upcParam]);
+	// ── Demo buttons ────────────────────────────────────────────────────────────
 
-  // ── Demo buttons ────────────────────────────────────────────────────────────
+	/** Footer demo-button slot: DPCI/UPC's Feature 9 Demo Scanner, targeting whichever entry
+	 *  method (DPCI or UPC) currently has focus — same targeting `demoScan`/`demoBad` used
+	 *  before this component replaced them. */
+	const demoSlot = useMemo(
+		() =>
+			upcFields.field.isActive ? (
+				<ItemDemoScannerBar idType="upc" onFill={upcFields.loadUpc} />
+			) : (
+				<ItemDemoScannerBar idType="dpci" onFill={dpciFields.loadDpci} />
+			),
+		[upcFields.field.isActive, upcFields.loadUpc, dpciFields.loadDpci]
+	);
 
-  /** Footer demo-button slot: DPCI/UPC's Feature 9 Demo Scanner, targeting whichever entry
-   *  method (DPCI or UPC) currently has focus — same targeting `demoScan`/`demoBad` used
-   *  before this component replaced them. */
-  const demoSlot = useMemo(() => (
-    upcFields.field.isActive
-      ? <ItemDemoScannerBar idType="upc" onFill={upcFields.loadUpc} />
-      : <ItemDemoScannerBar idType="dpci" onFill={dpciFields.loadDpci} />
-  ), [upcFields.field.isActive, upcFields.loadUpc, dpciFields.loadDpci]);
+	useDemoSlot(demoSlot);
 
-  useDemoSlot(demoSlot);
+	// ── Render ───────────────────────────────────────────────────────────────────
 
-  // ── Render ───────────────────────────────────────────────────────────────────
+	return (
+		<div className="absolute inset-0 flex flex-col p-6 gap-4 select-none">
+			<div className="flex gap-4">
+				<div>
+					<span className="font-ui text-[14px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+						DPCI
+					</span>
+					<div className="mt-1">
+						<DpciEntry
+							fields={dpciFields}
+							widths={['w-[100px]', 'w-[80px]', 'w-[110px]']}
+							boxClass="h-[64px] px-3 rounded-[12px]"
+							valueClass="text-[26px] font-medium"
+							caretClass="w-[2px] h-[28px]"
+							centered
+							separatorClass="text-[#555] text-[22px]"
+						/>
+					</div>
+				</div>
+				<UpcField
+					fields={upcFields}
+					label="UPC"
+					width="w-[260px]"
+					boxClass="h-[64px] px-5 rounded-[12px]"
+					valueClass="text-[26px] font-medium"
+					caretClass="w-[2px] h-[28px]"
+				/>
+			</div>
 
-  return (
-    <div className="absolute inset-0 flex flex-col p-6 gap-4 select-none">
-      <div className="flex gap-4">
-        <div>
-          <span className="font-ui text-[14px] font-medium text-[#9A9A9A] uppercase tracking-wider">DPCI</span>
-          <div className="mt-1">
-            <DpciEntry
-              fields={dpciFields}
-              widths={['w-[100px]', 'w-[80px]', 'w-[110px]']}
-              boxClass="h-[64px] px-3 rounded-[12px]"
-              valueClass="text-[26px] font-medium"
-              caretClass="w-[2px] h-[28px]"
-              centered
-              separatorClass="text-[#555] text-[22px]"
-            />
-          </div>
-        </div>
-        <UpcField fields={upcFields}
-          label="UPC"
-          width="w-[260px]"
-          boxClass="h-[64px] px-5 rounded-[12px]"
-          valueClass="text-[26px] font-medium"
-          caretClass="w-[2px] h-[28px]"
-        />
-      </div>
+			{loading && <p className="font-ui text-[16px] text-[#9A9A9A] animate-pulse">Loading…</p>}
 
-      {loading && <p className="font-ui text-[16px] text-[#9A9A9A] animate-pulse">Loading…</p>}
-
-      {item && !loading && (
-        <div className="flex-1 flex flex-col overflow-y-auto max-w-[720px] gap-4">
-          <div className="flex flex-col">
-            <DataRow label="DPCI">{item.dpci}</DataRow>
-            <DataRow label="UPC">{item.upc}</DataRow>
-            <DataRow label="Name">{item.name}</DataRow>
-            <ItemDescription value={item.descShort} />
-            <DataRow label="Long Description">{item.desc}</DataRow>
-            <DataRow label="Retail Price">${item.retailPrice.toFixed(2)}</DataRow>
-            <DataRow label="Cost">${item.cost.toFixed(2)}</DataRow>
-            <DataRow label="Unit Weight">{item.unitWeight != null ? `${item.unitWeight.toFixed(2)} lbs` : '—'}</DataRow>
-            <DataRow label="Storage Code">{item.storageCode}</DataRow>
-            <DataRow label="Conveyable">{item.conveyable ? 'Yes' : 'No'}</DataRow>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate(`/storage-inquiry?dpci=${item.dpci}`)}
-              className="self-start h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#003366] hover:bg-[#004488] text-white transition-colors"
-            >
-              View Storage Locations
-            </button>
-            {isIM && (
-              <button
-                type="button"
-                onClick={() => navigate(`/pallet/reinstate?dpci=${item.dpci}`)}
-                className="self-start h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#003366] hover:bg-[#004488] text-white transition-colors"
-              >
-                Reinstate Pallet
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+			{item && !loading && (
+				<div className="flex-1 flex flex-col overflow-y-auto max-w-[720px] gap-4">
+					<div className="flex flex-col">
+						<DataRow label="DPCI">{item.dpci}</DataRow>
+						<DataRow label="UPC">{item.upc}</DataRow>
+						<DataRow label="Name">{item.name}</DataRow>
+						<ItemDescription value={item.descShort} />
+						<DataRow label="Long Description">{item.desc}</DataRow>
+						<DataRow label="Retail Price">${item.retailPrice.toFixed(2)}</DataRow>
+						<DataRow label="Cost">${item.cost.toFixed(2)}</DataRow>
+						<DataRow label="Unit Weight">
+							{item.unitWeight != null ? `${item.unitWeight.toFixed(2)} lbs` : '—'}
+						</DataRow>
+						<DataRow label="Storage Code">{item.storageCode}</DataRow>
+						<DataRow label="Conveyable">{item.conveyable ? 'Yes' : 'No'}</DataRow>
+					</div>
+					<div className="flex items-center gap-3">
+						<button
+							type="button"
+							onClick={() => navigate(`/storage-inquiry?dpci=${item.dpci}`)}
+							className="self-start h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#003366] hover:bg-[#004488] text-white transition-colors"
+						>
+							View Storage Locations
+						</button>
+						{isIM && (
+							<button
+								type="button"
+								onClick={() => navigate(`/pallet/reinstate?dpci=${item.dpci}`)}
+								className="self-start h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#003366] hover:bg-[#004488] text-white transition-colors"
+							>
+								Reinstate Pallet
+							</button>
+						)}
+					</div>
+				</div>
+			)}
+		</div>
+	);
 }

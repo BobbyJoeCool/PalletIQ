@@ -7,19 +7,19 @@ import { whereAcceptsPut } from './locationPolicy.js';
  * the ELZ zone-map grid to split each zone into an Odd and Even column.
  */
 export function sideOf(bin: number): 'odd' | 'even' {
-  return bin % 2 === 0 ? 'even' : 'odd';
+	return bin % 2 === 0 ? 'even' : 'odd';
 }
 
 // The "not inbound-held" filter that used to be defined here (NOT_HELD_FILTER) is now
 // derived from the location acceptance policy — see lib/locationPolicy.ts (#212).
 
 export interface EffectiveCriteria {
-  // Both always resolve to a real value or resolveEffectiveCriteria throws — see its own
-  // doc comment. Non-optional here (unlike the old shape) so a caller can't accidentally
-  // reintroduce an unfiltered search by treating either as omittable.
-  size: string;
-  storageCode: string;
-  zone: number;
+	// Both always resolve to a real value or resolveEffectiveCriteria throws — see its own
+	// doc comment. Non-optional here (unlike the old shape) so a caller can't accidentally
+	// reintroduce an unfiltered search by treating either as omittable.
+	size: string;
+	storageCode: string;
+	zone: number;
 }
 
 /**
@@ -49,29 +49,34 @@ export interface EffectiveCriteria {
  *   has none) — recoverable by supplying a Size override (any authenticated role can)
  */
 export function resolveEffectiveCriteria(
-  overrides: { size?: string | null; storageCode?: string | null; zone?: number | null },
-  pallet: { size: string | null; storageCode: string | null; zone: number | null; itemStorageCode: string },
+	overrides: { size?: string | null; storageCode?: string | null; zone?: number | null },
+	pallet: {
+		size: string | null;
+		storageCode: string | null;
+		zone: number | null;
+		itemStorageCode: string;
+	}
 ): EffectiveCriteria {
-  const size = overrides.size ?? pallet.size ?? undefined;
-  if (!size) throw Object.assign(new Error('MISSING_SIZE'), { status: 409 });
+	const size = overrides.size ?? pallet.size ?? undefined;
+	if (!size) throw Object.assign(new Error('MISSING_SIZE'), { status: 409 });
 
-  return {
-    size,
-    storageCode: overrides.storageCode ?? pallet.storageCode ?? pallet.itemStorageCode,
-    zone:        overrides.zone        ?? pallet.zone         ?? 1,
-  };
+	return {
+		size,
+		storageCode: overrides.storageCode ?? pallet.storageCode ?? pallet.itemStorageCode,
+		zone: overrides.zone ?? pallet.zone ?? 1,
+	};
 }
 
 export interface FoundLocation {
-  aisle: number;
-  bin: number;
-  level: number;
-  zone: number;
-  /** True if this location was already STAGED (the preferred/expected outcome) when
-   *  matched, false if the search fell through to the EMPTY search — see confirmPut,
-   *  which surfaces this as Blue Info + a "wasn't staged" note instead of plain Green
-   *  Success (the SDP put hierarchy's rule 4.a). */
-  wasStaged: boolean;
+	aisle: number;
+	bin: number;
+	level: number;
+	zone: number;
+	/** True if this location was already STAGED (the preferred/expected outcome) when
+	 *  matched, false if the search fell through to the EMPTY search — see confirmPut,
+	 *  which surfaces this as Blue Info + a "wasn't staged" note instead of plain Green
+	 *  Success (the SDP put hierarchy's rule 4.a). */
+	wasStaged: boolean;
 }
 
 /**
@@ -110,39 +115,45 @@ export interface FoundLocation {
  * Returns null if no eligible location exists anywhere in the aisle.
  */
 export async function findNextLocation(
-  aisle: number,
-  startZone: number,
-  opts: { size: string; storageCode: string; excludeStaged?: boolean },
+	aisle: number,
+	startZone: number,
+	opts: { size: string; storageCode: string; excludeStaged?: boolean }
 ): Promise<FoundLocation | null> {
-  async function search(status: 'EMPTY' | 'STAGED', fromZone: number) {
-    return prisma.location.findFirst({
-      where: {
-        aisle,
-        status,
-        ...whereAcceptsPut(),
-        size:        opts.size,
-        storageCode: opts.storageCode,
-        zone: { gte: fromZone },
-      },
-      // Deterministic fill order, back-to-front: highest bin first, then lowest level
-      // first within a bin, moving up a level at a time before stepping down to the next
-      // (lower) bin — same direction Staging already fills from (issue found live: the
-      // two workflows now intentionally share one end of the aisle rather than working
-      // from opposite ends).
-      orderBy: [{ zone: 'asc' }, { bin: 'desc' }, { level: 'asc' }],
-    });
-  }
+	async function search(status: 'EMPTY' | 'STAGED', fromZone: number) {
+		return prisma.location.findFirst({
+			where: {
+				aisle,
+				status,
+				...whereAcceptsPut(),
+				size: opts.size,
+				storageCode: opts.storageCode,
+				zone: { gte: fromZone },
+			},
+			// Deterministic fill order, back-to-front: highest bin first, then lowest level
+			// first within a bin, moving up a level at a time before stepping down to the next
+			// (lower) bin — same direction Staging already fills from (issue found live: the
+			// two workflows now intentionally share one end of the aisle rather than working
+			// from opposite ends).
+			orderBy: [{ zone: 'asc' }, { bin: 'desc' }, { level: 'asc' }],
+		});
+	}
 
-  async function searchFrom(fromZone: number) {
-    const staged = opts.excludeStaged ? null : await search('STAGED', fromZone);
-    if (staged) return { ...staged, wasStaged: true as const };
-    const empty = await search('EMPTY', fromZone);
-    return empty ? { ...empty, wasStaged: false as const } : null;
-  }
+	async function searchFrom(fromZone: number) {
+		const staged = opts.excludeStaged ? null : await search('STAGED', fromZone);
+		if (staged) return { ...staged, wasStaged: true as const };
+		const empty = await search('EMPTY', fromZone);
+		return empty ? { ...empty, wasStaged: false as const } : null;
+	}
 
-  const found = (await searchFrom(startZone)) ?? (startZone > 1 ? await searchFrom(1) : null);
+	const found = (await searchFrom(startZone)) ?? (startZone > 1 ? await searchFrom(1) : null);
 
-  return found
-    ? { aisle: found.aisle, bin: found.bin, level: found.level, zone: found.zone, wasStaged: found.wasStaged }
-    : null;
+	return found
+		? {
+				aisle: found.aisle,
+				bin: found.bin,
+				level: found.level,
+				zone: found.zone,
+				wasStaged: found.wasStaged,
+			}
+		: null;
 }

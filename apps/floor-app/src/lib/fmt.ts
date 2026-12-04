@@ -10,10 +10,10 @@ import { displayLocationId } from '@shared/location';
  * @returns Dash-separated display string
  */
 export function fmtLocation(id: string): string {
-  return displayLocationId(id); // shared/location.ts (#217)
+	return displayLocationId(id); // shared/location.ts (#217)
 }
 
 /** Formats a DPCI object as `DDD-CC-IIII`. */
 export function fmtDpci(dpci: { dept: number; class: number; item: number }): string {
-  return `${String(dpci.dept).padStart(3, '0')}-${String(dpci.class).padStart(2, '0')}-${String(dpci.item).padStart(4, '0')}`;
+	return `${String(dpci.dept).padStart(3, '0')}-${String(dpci.class).padStart(2, '0')}-${String(dpci.item).padStart(4, '0')}`;
 }

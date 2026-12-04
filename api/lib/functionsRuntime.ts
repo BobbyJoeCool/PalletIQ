@@ -25,22 +25,22 @@ export type Role = string;
 
 /** The subset of Azure's `HttpRequest` every handler in this codebase reads. */
 export interface HttpRequest {
-  /** Always a full absolute URL (dummy `http://localhost` host — nothing in this codebase
-   *  ever reads `.hostname`/`.protocol`/`.port` off it, only `.pathname`/`.searchParams`),
-   *  so every existing `new URL(req.url).searchParams` call site keeps working unchanged. */
-  url: string;
-  headers: { get(name: string): string | null };
-  params: Record<string, string>;
-  /** Express's `express.json()` middleware already parses the body before the handler
-   *  runs; this just hands back the parsed value wrapped in a resolved promise to match
-   *  every existing `await req.json()` call site. */
-  json(): Promise<unknown>;
+	/** Always a full absolute URL (dummy `http://localhost` host — nothing in this codebase
+	 *  ever reads `.hostname`/`.protocol`/`.port` off it, only `.pathname`/`.searchParams`),
+	 *  so every existing `new URL(req.url).searchParams` call site keeps working unchanged. */
+	url: string;
+	headers: { get(name: string): string | null };
+	params: Record<string, string>;
+	/** Express's `express.json()` middleware already parses the body before the handler
+	 *  runs; this just hands back the parsed value wrapped in a resolved promise to match
+	 *  every existing `await req.json()` call site. */
+	json(): Promise<unknown>;
 }
 
 export interface HttpResponseInit {
-  status?: number;
-  headers?: Record<string, string>;
-  body?: string;
+	status?: number;
+	headers?: Record<string, string>;
+	body?: string;
 }
 
 export type HttpHandler = (req: HttpRequest, ctx: InvocationContext) => Promise<HttpResponseInit>;
@@ -49,8 +49,8 @@ export type HttpHandler = (req: HttpRequest, ctx: InvocationContext) => Promise<
  *  both only in `reservationTimer.ts`) — every other handler's `ctx`/`_ctx` param goes
  *  unread, so this is the entire surface that needs a real implementation. */
 export interface InvocationContext {
-  log(...args: unknown[]): void;
-  error(...args: unknown[]): void;
+	log(...args: unknown[]): void;
+	error(...args: unknown[]): void;
 }
 
 /** Azure's timer-trigger metadata type — never actually read anywhere in this codebase
@@ -58,8 +58,8 @@ export interface InvocationContext {
 export type Timer = Record<string, never>;
 
 const context: InvocationContext = {
-  log: (...args) => console.log(...args),
-  error: (...args) => console.error(...args),
+	log: (...args) => console.log(...args),
+	error: (...args) => console.error(...args),
 };
 
 const expressApp = express();
@@ -78,40 +78,43 @@ expressApp.use(express.json({ limit: '5mb' }));
  * the Vite dev proxy and every frontend call already assume it.
  */
 function toExpressPath(azureRoute: string): string {
-  const withParams = azureRoute.replace(/\{([^:}]+)(:int)?\}/g, (_match, name: string) => `:${name}`);
-  return `/api/${withParams}`;
+	const withParams = azureRoute.replace(
+		/\{([^:}]+)(:int)?\}/g,
+		(_match, name: string) => `:${name}`
+	);
+	return `/api/${withParams}`;
 }
 
 function buildRequest(req: Request): HttpRequest {
-  return {
-    url: `http://localhost${req.originalUrl}`,
-    headers: {
-      get: (name) => (req.headers[name.toLowerCase()] as string | undefined) ?? null,
-    },
-    // This app's routes never use wildcard/repeated segments, so a param is always a
-    // single string in practice — Express's own type is broader (`string | string[]`) to
-    // account for routes that do.
-    params: req.params as Record<string, string>,
-    json: async () => req.body as unknown,
-  };
+	return {
+		url: `http://localhost${req.originalUrl}`,
+		headers: {
+			get: (name) => (req.headers[name.toLowerCase()] as string | undefined) ?? null,
+		},
+		// This app's routes never use wildcard/repeated segments, so a param is always a
+		// single string in practice — Express's own type is broader (`string | string[]`) to
+		// account for routes that do.
+		params: req.params as Record<string, string>,
+		json: async () => req.body as unknown,
+	};
 }
 
 function sendResponse(res: Response, init: HttpResponseInit): void {
-  res.status(init.status ?? 200);
-  if (init.headers) res.set(init.headers);
-  res.send(init.body ?? '');
+	res.status(init.status ?? 200);
+	if (init.headers) res.set(init.headers);
+	res.send(init.body ?? '');
 }
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT';
 
 interface HttpOptions {
-  methods: HttpMethod[];
-  /** Accepted for source compatibility with every existing registration — always
-   *  `'anonymous'` in this codebase, and meaningless outside Azure's own key-based auth
-   *  (this app has always done its own JWT auth via `requireAuth()` regardless). */
-  authLevel?: string;
-  route: string;
-  handler: HttpHandler;
+	methods: HttpMethod[];
+	/** Accepted for source compatibility with every existing registration — always
+	 *  `'anonymous'` in this codebase, and meaningless outside Azure's own key-based auth
+	 *  (this app has always done its own JWT auth via `requireAuth()` regardless). */
+	authLevel?: string;
+	route: string;
+	handler: HttpHandler;
 }
 
 /**
@@ -128,73 +131,81 @@ interface HttpOptions {
  * source file needs to know or care about registration order.
  */
 let routesRegistered = false;
-const pendingRoutes: { method: Lowercase<HttpMethod>; path: string; handler: (req: Request, res: Response) => void }[] = [];
+const pendingRoutes: {
+	method: Lowercase<HttpMethod>;
+	path: string;
+	handler: (req: Request, res: Response) => void;
+}[] = [];
 
 interface TimerOptions {
-  /** Only `'0 * * * * *'` (every minute) is ever used — see the `app.timer` doc comment
-   *  below for why that's the only schedule this shim supports. */
-  schedule: string;
-  handler: (timer: Timer, ctx: InvocationContext) => Promise<void>;
+	/** Only `'0 * * * * *'` (every minute) is ever used — see the `app.timer` doc comment
+	 *  below for why that's the only schedule this shim supports. */
+	schedule: string;
+	handler: (timer: Timer, ctx: InvocationContext) => Promise<void>;
 }
 
 export const app = {
-  http(_name: string, options: HttpOptions): void {
-    const path = toExpressPath(options.route);
-    const method = options.methods[0].toLowerCase() as Lowercase<HttpMethod>;
-    pendingRoutes.push({
-      method,
-      path,
-      handler: (req, res) => {
-        void options.handler(buildRequest(req), context).then(
-          (init) => sendResponse(res, init),
-          (err) => {
-            context.error(`Unhandled error in ${_name}:`, err);
-            res.status(500).json({ error: 'INTERNAL_ERROR' });
-          },
-        );
-      },
-    });
-  },
+	http(_name: string, options: HttpOptions): void {
+		const path = toExpressPath(options.route);
+		const method = options.methods[0].toLowerCase() as Lowercase<HttpMethod>;
+		pendingRoutes.push({
+			method,
+			path,
+			handler: (req, res) => {
+				void options.handler(buildRequest(req), context).then(
+					(init) => sendResponse(res, init),
+					(err) => {
+						context.error(`Unhandled error in ${_name}:`, err);
+						res.status(500).json({ error: 'INTERNAL_ERROR' });
+					}
+				);
+			},
+		});
+	},
 
-  /**
-   * The only schedule this codebase ever registers is every minute — implemented via a
-   * plain `setInterval` rather than pulling in a cron dependency for one job. This is
-   * intentionally approximate (fires ~60s after startup, then every 60s — not aligned to
-   * wall-clock `:00` the way Azure's real timer trigger is) which is functionally
-   * equivalent here: `clearExpiredReservations` (`reservationTimer.ts`) just needs to run
-   * roughly once a minute to keep a 5-minute reservation timeout tight.
-   */
-  timer(name: string, options: TimerOptions): void {
-    if (options.schedule !== '0 * * * * *') {
-      throw new Error(`functionsRuntime.app.timer('${name}'): only the every-minute schedule ('0 * * * * *') is supported`);
-    }
-    // unref(): the timer alone never keeps the process alive. The listening server does
-    // that in production; the API test suite (#237) needs its processes to exit when done.
-    setInterval(() => {
-      void options.handler({}, context).catch((err) => context.error(`Unhandled error in timer ${name}:`, err));
-    }, 60_000).unref();
-  },
+	/**
+	 * The only schedule this codebase ever registers is every minute — implemented via a
+	 * plain `setInterval` rather than pulling in a cron dependency for one job. This is
+	 * intentionally approximate (fires ~60s after startup, then every 60s — not aligned to
+	 * wall-clock `:00` the way Azure's real timer trigger is) which is functionally
+	 * equivalent here: `clearExpiredReservations` (`reservationTimer.ts`) just needs to run
+	 * roughly once a minute to keep a 5-minute reservation timeout tight.
+	 */
+	timer(name: string, options: TimerOptions): void {
+		if (options.schedule !== '0 * * * * *') {
+			throw new Error(
+				`functionsRuntime.app.timer('${name}'): only the every-minute schedule ('0 * * * * *') is supported`
+			);
+		}
+		// unref(): the timer alone never keeps the process alive. The listening server does
+		// that in production; the API test suite (#237) needs its processes to exit when done.
+		setInterval(() => {
+			void options
+				.handler({}, context)
+				.catch((err) => context.error(`Unhandled error in timer ${name}:`, err));
+		}, 60_000).unref();
+	},
 
-  /** Starts listening — called once from `index.ts` after every `./functions/*.js` side-
-   *  effect import has registered its routes/timer. Registers every queued route onto the
-   *  real Express app first, sorted so routes with fewer `:param` segments (more literal,
-   *  more specific) register before ones with more — a stable sort, so routes with equal
-   *  specificity keep their original relative order. See `pendingRoutes`' own comment for
-   *  why this sort exists at all.
-   *
-   *  Returns the HTTP server, and port 0 picks a free port — the API test suite (#237)
-   *  starts the app this way and reads the port back from `server.address()`. Routes are
-   *  registered once even if this is called again. */
-  listen(port: number, onListening?: () => void): Server {
-    if (!routesRegistered) {
-      const paramCount = (path: string) => (path.match(/:/g) ?? []).length;
-      const sorted = [...pendingRoutes].sort((a, b) => paramCount(a.path) - paramCount(b.path));
-      for (const { method, path, handler } of sorted) expressApp[method](path, handler);
-      routesRegistered = true;
-    }
-    return expressApp.listen(port, () => {
-      if (onListening) onListening();
-      else context.log(`API listening on http://localhost:${port}`);
-    });
-  },
+	/** Starts listening — called once from `index.ts` after every `./functions/*.js` side-
+	 *  effect import has registered its routes/timer. Registers every queued route onto the
+	 *  real Express app first, sorted so routes with fewer `:param` segments (more literal,
+	 *  more specific) register before ones with more — a stable sort, so routes with equal
+	 *  specificity keep their original relative order. See `pendingRoutes`' own comment for
+	 *  why this sort exists at all.
+	 *
+	 *  Returns the HTTP server, and port 0 picks a free port — the API test suite (#237)
+	 *  starts the app this way and reads the port back from `server.address()`. Routes are
+	 *  registered once even if this is called again. */
+	listen(port: number, onListening?: () => void): Server {
+		if (!routesRegistered) {
+			const paramCount = (path: string) => (path.match(/:/g) ?? []).length;
+			const sorted = [...pendingRoutes].sort((a, b) => paramCount(a.path) - paramCount(b.path));
+			for (const { method, path, handler } of sorted) expressApp[method](path, handler);
+			routesRegistered = true;
+		}
+		return expressApp.listen(port, () => {
+			if (onListening) onListening();
+			else context.log(`API listening on http://localhost:${port}`);
+		});
+	},
 };

@@ -15,11 +15,11 @@ services:
       MYSQL_ROOT_PASSWORD: palletiq_test
       MYSQL_DATABASE: palletiq_test
     ports:
-      - "3307:3306"
+      - '3307:3306'
     volumes:
       - palletiq-mysql-test:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ppalletiq_test"]
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-ppalletiq_test']
       interval: 2s
       timeout: 5s
       retries: 60

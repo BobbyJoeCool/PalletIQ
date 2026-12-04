@@ -14,38 +14,44 @@ import { isEmbeddedInDesktop, requestHostSession } from '../../lib/embedHost';
  * no badge for.
  */
 export function EmbeddedSessionGate({ children }: { children: React.ReactNode }) {
-  const { token, login } = useAuth();
-  const embedded = isEmbeddedInDesktop();
-  // Bumped by Retry to re-run the request after a failure.
-  const [attempt, setAttempt] = useState(0);
-  const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
+	const { token, login } = useAuth();
+	const embedded = isEmbeddedInDesktop();
+	// Bumped by Retry to re-run the request after a failure.
+	const [attempt, setAttempt] = useState(0);
+	const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!embedded || token) return;
-    let cancelled = false;
-    requestHostSession()
-      .then((session) => { if (!cancelled) login(session.token, session.user); })
-      .catch(() => { if (!cancelled) setFailedAttempt(attempt); });
-    return () => { cancelled = true; };
-  }, [embedded, token, login, attempt]);
+	useEffect(() => {
+		if (!embedded || token) return;
+		let cancelled = false;
+		requestHostSession()
+			.then((session) => {
+				if (!cancelled) login(session.token, session.user);
+			})
+			.catch(() => {
+				if (!cancelled) setFailedAttempt(attempt);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [embedded, token, login, attempt]);
 
-  if (!embedded || token) return <>{children}</>;
+	if (!embedded || token) return <>{children}</>;
 
-  const failed = failedAttempt === attempt;
-  return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-black">
-      <span className="font-ui text-[30px] text-[#CFCFCF]">
-        {failed ? 'Could not sign in from PalletIQ Desktop.' : 'Signing in…'}
-      </span>
-      {failed && (
-        <button
-          type="button"
-          onClick={() => setAttempt((n) => n + 1)}
-          className="flex items-center justify-center h-[68px] px-8 rounded-[10px] bg-[#CC0000] font-ui text-[22px] font-medium text-white hover:bg-[#AA0000]"
-        >
-          Retry
-        </button>
-      )}
-    </div>
-  );
+	const failed = failedAttempt === attempt;
+	return (
+		<div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-black">
+			<span className="font-ui text-[30px] text-[#CFCFCF]">
+				{failed ? 'Could not sign in from PalletIQ Desktop.' : 'Signing in…'}
+			</span>
+			{failed && (
+				<button
+					type="button"
+					onClick={() => setAttempt((n) => n + 1)}
+					className="flex items-center justify-center h-[68px] px-8 rounded-[10px] bg-[#CC0000] font-ui text-[22px] font-medium text-white hover:bg-[#AA0000]"
+				>
+					Retry
+				</button>
+			)}
+		</div>
+	);
 }

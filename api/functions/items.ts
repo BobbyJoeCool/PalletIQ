@@ -6,34 +6,43 @@ import { requireAuth } from '../lib/permissions.js';
 import { parseDpci, formatDpci } from '../lib/dpci.js';
 
 interface ItemRecord {
-  dept: number; class: number; item: number;
-  upc: string; name: string; desc: string; descShort: string;
-  retailPrice: unknown; cost: unknown; unitWeight: unknown;
-  packingZoneCode: number; storageCode: string; conveyable: boolean;
-  requiresExpirationDate: boolean;
+	dept: number;
+	class: number;
+	item: number;
+	upc: string;
+	name: string;
+	desc: string;
+	descShort: string;
+	retailPrice: unknown;
+	cost: unknown;
+	unitWeight: unknown;
+	packingZoneCode: number;
+	storageCode: string;
+	conveyable: boolean;
+	requiresExpirationDate: boolean;
 }
 
 /** Serializes a full Item row, converting Prisma's Decimal fields to plain numbers. */
 function serializeItem(item: ItemRecord) {
-  return {
-    dept: item.dept,
-    class: item.class,
-    item: item.item,
-    dpci: formatDpci(item.dept, item.class, item.item),
-    upc: item.upc,
-    name: item.name,
-    desc: item.desc,
-    descShort: item.descShort,
-    retailPrice: Number(item.retailPrice),
-    cost: Number(item.cost),
-    unitWeight: item.unitWeight == null ? null : Number(item.unitWeight),
-    packingZoneCode: item.packingZoneCode,
-    storageCode: item.storageCode,
-    conveyable: item.conveyable,
-    // Surfaced (v1.6.11) for PAR's redesign — requiring Expiration Date entry when this
-    // item flags it, same as PII's existing read-only "Required for this item" prompt.
-    requiresExpirationDate: item.requiresExpirationDate,
-  };
+	return {
+		dept: item.dept,
+		class: item.class,
+		item: item.item,
+		dpci: formatDpci(item.dept, item.class, item.item),
+		upc: item.upc,
+		name: item.name,
+		desc: item.desc,
+		descShort: item.descShort,
+		retailPrice: Number(item.retailPrice),
+		cost: Number(item.cost),
+		unitWeight: item.unitWeight == null ? null : Number(item.unitWeight),
+		packingZoneCode: item.packingZoneCode,
+		storageCode: item.storageCode,
+		conveyable: item.conveyable,
+		// Surfaced (v1.6.11) for PAR's redesign — requiring Expiration Date entry when this
+		// item flags it, same as PII's existing read-only "Required for this item" prompt.
+		requiresExpirationDate: item.requiresExpirationDate,
+	};
 }
 
 /**
@@ -45,17 +54,17 @@ function serializeItem(item: ItemRecord) {
  * @throws 400 INVALID_INPUT if dpci is not a 9-digit value; 404 NOT_FOUND if no match
  */
 async function getItemByDpci(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const parsed = parseDpci(req.params.dpci ?? '');
-  if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const parsed = parseDpci(req.params.dpci ?? '');
+	if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const { dept, class: cls, item: itm } = parsed;
+	const { dept, class: cls, item: itm } = parsed;
 
-  const item = await prisma.item.findUnique({ where: { DPCI: { dept, class: cls, item: itm } } });
-  if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const item = await prisma.item.findUnique({ where: { DPCI: { dept, class: cls, item: itm } } });
+	if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  return serializeItem(item);
+	return serializeItem(item);
 }
 
 /**
@@ -66,15 +75,15 @@ async function getItemByDpci(req: HttpRequest): Promise<unknown> {
  * @throws 400 INVALID_INPUT if upc is missing; 404 NOT_FOUND if no match
  */
 async function getItemByUpc(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const upc = req.params.upc ?? '';
-  if (!upc) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const upc = req.params.upc ?? '';
+	if (!upc) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const item = await prisma.item.findUnique({ where: { upc } });
-  if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const item = await prisma.item.findUnique({ where: { upc } });
+	if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  return serializeItem(item);
+	return serializeItem(item);
 }
 
 /**
@@ -90,38 +99,51 @@ async function getItemByUpc(req: HttpRequest): Promise<unknown> {
  * @param item - The resolved Item row (dept/class/item/descShort)
  * @returns `{ dpci, descShort, locations: [...] }`
  */
-async function buildItemLocations(item: { dept: number; class: number; item: number; descShort: string }) {
-  const pallets = await prisma.pallet.findMany({
-    where: { dept: item.dept, class: item.class, item: item.item, locationAisle: { not: null } },
-    select: {
-      pid: true, locationAisle: true, locationBin: true, locationLevel: true,
-      storageCode: true, size: true, currentPallets: true, currentCartons: true, currentSSPs: true,
-      vcp: true, ssp: true,
-    },
-    orderBy: [{ locationAisle: 'asc' }, { locationBin: 'asc' }, { locationLevel: 'asc' }],
-  });
+async function buildItemLocations(item: {
+	dept: number;
+	class: number;
+	item: number;
+	descShort: string;
+}) {
+	const pallets = await prisma.pallet.findMany({
+		where: { dept: item.dept, class: item.class, item: item.item, locationAisle: { not: null } },
+		select: {
+			pid: true,
+			locationAisle: true,
+			locationBin: true,
+			locationLevel: true,
+			storageCode: true,
+			size: true,
+			currentPallets: true,
+			currentCartons: true,
+			currentSSPs: true,
+			vcp: true,
+			ssp: true,
+		},
+		orderBy: [{ locationAisle: 'asc' }, { locationBin: 'asc' }, { locationLevel: 'asc' }],
+	});
 
-  return {
-    // Added for ISI's UPC→DPCI auto-fill (the DPCI/UPC Demo Scanner work) — a UPC-resolved
-    // lookup previously had no way to backfill the sibling DPCI boxes, unlike IID/PAR's own
-    // item lookups which already carried this via `serializeItem`.
-    dpci: formatDpci(item.dept, item.class, item.item),
-    descShort: item.descShort,
-    locations: pallets.map((p) => ({
-      locationId:
-        String(p.locationAisle).padStart(3, '0') +
-        String(p.locationBin).padStart(3, '0') +
-        String(p.locationLevel).padStart(2, '0'),
-      palletId: p.pid,
-      storageCode: p.storageCode!,
-      size: p.size!,
-      currentPallets: p.currentPallets,
-      currentCartons: p.currentCartons,
-      currentSSPs: p.currentSSPs,
-      vcp: p.vcp,
-      ssp: p.ssp,
-    })),
-  };
+	return {
+		// Added for ISI's UPC→DPCI auto-fill (the DPCI/UPC Demo Scanner work) — a UPC-resolved
+		// lookup previously had no way to backfill the sibling DPCI boxes, unlike IID/PAR's own
+		// item lookups which already carried this via `serializeItem`.
+		dpci: formatDpci(item.dept, item.class, item.item),
+		descShort: item.descShort,
+		locations: pallets.map((p) => ({
+			locationId:
+				String(p.locationAisle).padStart(3, '0') +
+				String(p.locationBin).padStart(3, '0') +
+				String(p.locationLevel).padStart(2, '0'),
+			palletId: p.pid,
+			storageCode: p.storageCode!,
+			size: p.size!,
+			currentPallets: p.currentPallets,
+			currentCartons: p.currentCartons,
+			currentSSPs: p.currentSSPs,
+			vcp: p.vcp,
+			ssp: p.ssp,
+		})),
+	};
 }
 
 /**
@@ -131,17 +153,20 @@ async function buildItemLocations(item: { dept: number; class: number; item: num
  * @throws 400 INVALID_INPUT if dpci is not a 9-digit value; 404 NOT_FOUND if no Item matches
  */
 async function getItemLocations(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const parsed = parseDpci(req.params.dpci ?? '');
-  if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const parsed = parseDpci(req.params.dpci ?? '');
+	if (!parsed) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const { dept, class: cls, item: itm } = parsed;
+	const { dept, class: cls, item: itm } = parsed;
 
-  const item = await prisma.item.findUnique({ where: { DPCI: { dept, class: cls, item: itm } }, select: { dept: true, class: true, item: true, descShort: true } });
-  if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const item = await prisma.item.findUnique({
+		where: { DPCI: { dept, class: cls, item: itm } },
+		select: { dept: true, class: true, item: true, descShort: true },
+	});
+	if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  return buildItemLocations(item);
+	return buildItemLocations(item);
 }
 
 /**
@@ -153,15 +178,18 @@ async function getItemLocations(req: HttpRequest): Promise<unknown> {
  * @throws 400 INVALID_INPUT if upc is missing; 404 NOT_FOUND if no Item matches
  */
 async function getItemLocationsByUpc(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const upc = req.params.upc ?? '';
-  if (!upc) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const upc = req.params.upc ?? '';
+	if (!upc) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const item = await prisma.item.findUnique({ where: { upc }, select: { dept: true, class: true, item: true, descShort: true } });
-  if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const item = await prisma.item.findUnique({
+		where: { upc },
+		select: { dept: true, class: true, item: true, descShort: true },
+	});
+	if (!item) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  return buildItemLocations(item);
+	return buildItemLocations(item);
 }
 
 /**
@@ -177,61 +205,67 @@ async function getItemLocationsByUpc(req: HttpRequest): Promise<unknown> {
  * @throws 404 NOT_FOUND if no Item matches (the table is empty, or the filter has no matches)
  */
 async function sampleItem(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const storageCode = params.get('storageCode') ?? undefined;
-  const requiresExpirationDateParam = params.get('requiresExpirationDate');
-  const conveyableParam = params.get('conveyable');
-  const where = {
-    ...(storageCode ? { storageCode } : {}),
-    ...(requiresExpirationDateParam != null ? { requiresExpirationDate: requiresExpirationDateParam === 'true' } : {}),
-    ...(conveyableParam != null ? { conveyable: conveyableParam === 'true' } : {}),
-  };
+	const params = new URL(req.url).searchParams;
+	const storageCode = params.get('storageCode') ?? undefined;
+	const requiresExpirationDateParam = params.get('requiresExpirationDate');
+	const conveyableParam = params.get('conveyable');
+	const where = {
+		...(storageCode ? { storageCode } : {}),
+		...(requiresExpirationDateParam != null
+			? { requiresExpirationDate: requiresExpirationDateParam === 'true' }
+			: {}),
+		...(conveyableParam != null ? { conveyable: conveyableParam === 'true' } : {}),
+	};
 
-  const count = await prisma.item.count({ where });
-  if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const count = await prisma.item.count({ where });
+	if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const skip = Math.floor(Math.random() * count);
-  const item = await prisma.item.findFirst({ where, skip, select: { dept: true, class: true, item: true, upc: true } });
+	const skip = Math.floor(Math.random() * count);
+	const item = await prisma.item.findFirst({
+		where,
+		skip,
+		select: { dept: true, class: true, item: true, upc: true },
+	});
 
-  return {
-    dpci: formatDpci(item!.dept, item!.class, item!.item),
-    upc: item!.upc,
-  };
+	return {
+		dpci: formatDpci(item!.dept, item!.class, item!.item),
+		upc: item!.upc,
+	};
 }
 
 app.http('getItemByDpci', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'items/dpci/{dpci}',
-  handler: withHandler(getItemByDpci),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'items/dpci/{dpci}',
+	handler: withHandler(getItemByDpci),
 });
 
 app.http('getItemByUpc', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'items/upc/{upc}',
-  handler: withHandler(getItemByUpc),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'items/upc/{upc}',
+	handler: withHandler(getItemByUpc),
 });
 
 app.http('getItemLocations', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'items/dpci/{dpci}/locations',
-  handler: withHandler(getItemLocations),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'items/dpci/{dpci}/locations',
+	handler: withHandler(getItemLocations),
 });
 
 app.http('getItemLocationsByUpc', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'items/upc/{upc}/locations',
-  handler: withHandler(getItemLocationsByUpc),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'items/upc/{upc}/locations',
+	handler: withHandler(getItemLocationsByUpc),
 });
 
 app.http('sampleItem', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'items/sample',
-  handler: withHandler(sampleItem),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'items/sample',
+	handler: withHandler(sampleItem),
 });

@@ -16,19 +16,19 @@ import { isDesktopEligible } from '../../shared/roles.js';
  * @throws 400 INVALID_INPUT if zNumber is missing; 404 NOT_FOUND if no matching user
  */
 async function identify(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  const body = await req.json() as { zNumber?: unknown };
-  const zNumber = typeof body.zNumber === 'string' ? body.zNumber.toLowerCase().trim() : null;
+	const body = (await req.json()) as { zNumber?: unknown };
+	const zNumber = typeof body.zNumber === 'string' ? body.zNumber.toLowerCase().trim() : null;
 
-  if (!zNumber) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	if (!zNumber) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const user = await prisma.user.findUnique({
-    where: { zNumber },
-    select: { firstName: true, lastName: true },
-  });
+	const user = await prisma.user.findUnique({
+		where: { zNumber },
+		select: { firstName: true, lastName: true },
+	});
 
-  if (!user) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	if (!user) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  return { firstName: user.firstName, lastName: user.lastName };
+	return { firstName: user.firstName, lastName: user.lastName };
 }
 
 /**
@@ -43,33 +43,33 @@ async function identify(req: HttpRequest, _ctx: InvocationContext): Promise<unkn
  *   401 INVALID_PIN if the PIN does not match the stored hash
  */
 async function login(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  const body = await req.json() as { zNumber?: unknown; pin?: unknown };
-  const zNumber = typeof body.zNumber === 'string' ? body.zNumber.toLowerCase().trim() : null;
-  const pin = typeof body.pin === 'string' ? body.pin.trim() : null;
+	const body = (await req.json()) as { zNumber?: unknown; pin?: unknown };
+	const zNumber = typeof body.zNumber === 'string' ? body.zNumber.toLowerCase().trim() : null;
+	const pin = typeof body.pin === 'string' ? body.pin.trim() : null;
 
-  if (!zNumber || !pin) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	if (!zNumber || !pin) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const user = await prisma.user.findUnique({
-    where: { zNumber },
-    select: { zNumber: true, firstName: true, lastName: true, role: true, pinHash: true },
-  });
+	const user = await prisma.user.findUnique({
+		where: { zNumber },
+		select: { zNumber: true, firstName: true, lastName: true, role: true, pinHash: true },
+	});
 
-  if (!user) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	if (!user) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const match = await bcrypt.compare(pin, user.pinHash);
-  if (!match) throw Object.assign(new Error('INVALID_PIN'), { status: 401 });
+	const match = await bcrypt.compare(pin, user.pinHash);
+	if (!match) throw Object.assign(new Error('INVALID_PIN'), { status: 401 });
 
-  const token = await signToken({ zNumber: user.zNumber, role: user.role as Role });
+	const token = await signToken({ zNumber: user.zNumber, role: user.role as Role });
 
-  return {
-    token,
-    user: {
-      zNumber: user.zNumber,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      role: user.role,
-    },
-  };
+	return {
+		token,
+		user: {
+			zNumber: user.zNumber,
+			firstName: user.firstName,
+			lastName: user.lastName,
+			role: user.role,
+		},
+	};
 }
 
 /**
@@ -91,63 +91,67 @@ async function login(req: HttpRequest, _ctx: InvocationContext): Promise<unknown
  *   401 INVALID_PASSWORD if the password does not match the stored hash
  */
 async function desktopLogin(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  const body = await req.json() as { zNumber?: unknown; password?: unknown };
-  const zNumber = typeof body.zNumber === 'string' ? body.zNumber.toLowerCase().trim() : null;
-  // Not trimmed — leading/trailing whitespace is a legitimate part of a password.
-  const password = typeof body.password === 'string' ? body.password : null;
+	const body = (await req.json()) as { zNumber?: unknown; password?: unknown };
+	const zNumber = typeof body.zNumber === 'string' ? body.zNumber.toLowerCase().trim() : null;
+	// Not trimmed — leading/trailing whitespace is a legitimate part of a password.
+	const password = typeof body.password === 'string' ? body.password : null;
 
-  if (!zNumber || !password) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	if (!zNumber || !password) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const user = await prisma.user.findUnique({
-    where: { zNumber },
-    select: {
-      zNumber: true, firstName: true, lastName: true,
-      role: true, departmentId: true, passwordHash: true,
-    },
-  });
+	const user = await prisma.user.findUnique({
+		where: { zNumber },
+		select: {
+			zNumber: true,
+			firstName: true,
+			lastName: true,
+			role: true,
+			departmentId: true,
+			passwordHash: true,
+		},
+	});
 
-  if (!user) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	if (!user) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  if (!isDesktopEligible(user.role as Role, user.departmentId)) {
-    throw Object.assign(new Error('NO_DESKTOP_ACCESS'), { status: 403 });
-  }
+	if (!isDesktopEligible(user.role as Role, user.departmentId)) {
+		throw Object.assign(new Error('NO_DESKTOP_ACCESS'), { status: 403 });
+	}
 
-  if (!user.passwordHash) throw Object.assign(new Error('PASSWORD_NOT_SET'), { status: 403 });
+	if (!user.passwordHash) throw Object.assign(new Error('PASSWORD_NOT_SET'), { status: 403 });
 
-  const match = await bcrypt.compare(password, user.passwordHash);
-  if (!match) throw Object.assign(new Error('INVALID_PASSWORD'), { status: 401 });
+	const match = await bcrypt.compare(password, user.passwordHash);
+	if (!match) throw Object.assign(new Error('INVALID_PASSWORD'), { status: 401 });
 
-  const token = await signToken({ zNumber: user.zNumber, role: user.role as Role });
+	const token = await signToken({ zNumber: user.zNumber, role: user.role as Role });
 
-  return {
-    token,
-    user: {
-      zNumber: user.zNumber,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      role: user.role,
-      departmentId: user.departmentId,
-    },
-  };
+	return {
+		token,
+		user: {
+			zNumber: user.zNumber,
+			firstName: user.firstName,
+			lastName: user.lastName,
+			role: user.role,
+			departmentId: user.departmentId,
+		},
+	};
 }
 
 app.http('identify', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'auth/identify',
-  handler: withHandler(identify),
+	methods: ['POST'],
+	authLevel: 'anonymous',
+	route: 'auth/identify',
+	handler: withHandler(identify),
 });
 
 app.http('login', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'auth/login',
-  handler: withHandler(login),
+	methods: ['POST'],
+	authLevel: 'anonymous',
+	route: 'auth/login',
+	handler: withHandler(login),
 });
 
 app.http('desktopLogin', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'auth/desktop-login',
-  handler: withHandler(desktopLogin),
+	methods: ['POST'],
+	authLevel: 'anonymous',
+	route: 'auth/desktop-login',
+	handler: withHandler(desktopLogin),
 });

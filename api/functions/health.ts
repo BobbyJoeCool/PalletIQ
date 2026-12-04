@@ -16,13 +16,13 @@ import { withHandler } from '../lib/response.js';
  * @returns `{ status: 'ok' }` once the database has responded
  */
 async function health(_req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  await prisma.$queryRaw`SELECT 1`;
-  return { status: 'ok' };
+	await prisma.$queryRaw`SELECT 1`;
+	return { status: 'ok' };
 }
 
 app.http('health', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'health',
-  handler: withHandler(health),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'health',
+	handler: withHandler(health),
 });

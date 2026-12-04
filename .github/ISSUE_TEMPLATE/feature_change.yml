@@ -1,7 +1,7 @@
 name: Feature Change Request
 description: PalletIQ works correctly today, but you want it to look or behave differently.
-title: "[Feature Change]: "
-labels: ["feature-change"]
+title: '[Feature Change]: '
+labels: ['feature-change']
 body:
   - type: markdown
     attributes:
@@ -44,7 +44,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      placeholder: "Optional — leave blank if not relevant to this change"
+      placeholder: 'Optional — leave blank if not relevant to this change'
 
   - type: textarea
     id: current-behavior

@@ -1,41 +1,41 @@
 import { createContext, useContext, useState } from 'react';
 
 export interface UserStamp {
-  zNumber: string;
-  firstName: string;
-  lastName: string;
+	zNumber: string;
+	firstName: string;
+	lastName: string;
 }
 
 export interface PIIPalletData {
-  pid: number;
-  dpci: { dept: number; class: number; item: number };
-  upc: string;
-  descShort: string;
-  vcp: number;
-  ssp: number;
-  currentCartons: number;
-  currentSSPs: number;
-  currentPallets: number;
-  status: string;
-  location: { aisle: number; bin: number; level: number } | null;
-  receivedBy: UserStamp;
-  receivedAt: string;
-  putBy: UserStamp | null;
-  putAt: string | null;
-  lastPulledBy: UserStamp | null;
-  lastPulledAt: string | null;
-  poNumber: string | null;
-  apptNumber: string | null;
-  expirationDate: string | null;
-  requiresExpirationDate: boolean;
+	pid: number;
+	dpci: { dept: number; class: number; item: number };
+	upc: string;
+	descShort: string;
+	vcp: number;
+	ssp: number;
+	currentCartons: number;
+	currentSSPs: number;
+	currentPallets: number;
+	status: string;
+	location: { aisle: number; bin: number; level: number } | null;
+	receivedBy: UserStamp;
+	receivedAt: string;
+	putBy: UserStamp | null;
+	putAt: string | null;
+	lastPulledBy: UserStamp | null;
+	lastPulledAt: string | null;
+	poNumber: string | null;
+	apptNumber: string | null;
+	expirationDate: string | null;
+	requiresExpirationDate: boolean;
 }
 
 interface PIIContextValue {
-  /** The most recently loaded pallet, or null if none has been loaded this session yet.
-   *  Only ever the read-only, last-saved record — in-progress Edit Mode changes are never
-   *  persisted here (see PII#05: discarded on navigation away, same as before this fix). */
-  pallet: PIIPalletData | null;
-  setPallet: (p: PIIPalletData | null) => void;
+	/** The most recently loaded pallet, or null if none has been loaded this session yet.
+	 *  Only ever the read-only, last-saved record — in-progress Edit Mode changes are never
+	 *  persisted here (see PII#05: discarded on navigation away, same as before this fix). */
+	pallet: PIIPalletData | null;
+	setPallet: (p: PIIPalletData | null) => void;
 }
 
 const PIIContext = createContext<PIIContextValue | null>(null);
@@ -51,17 +51,13 @@ const PIIContext = createContext<PIIContextValue | null>(null);
  * the rest of the authenticated tree when the session token is cleared.
  */
 export function PIIProvider({ children }: { children: React.ReactNode }) {
-  const [pallet, setPallet] = useState<PIIPalletData | null>(null);
-  return (
-    <PIIContext.Provider value={{ pallet, setPallet }}>
-      {children}
-    </PIIContext.Provider>
-  );
+	const [pallet, setPallet] = useState<PIIPalletData | null>(null);
+	return <PIIContext.Provider value={{ pallet, setPallet }}>{children}</PIIContext.Provider>;
 }
 
 /** Hook that returns the current PII context: the last-loaded pallet. Must be called inside a PIIProvider; throws if used outside. */
 export function usePII(): PIIContextValue {
-  const ctx = useContext(PIIContext);
-  if (!ctx) throw new Error('usePII must be used inside PIIProvider');
-  return ctx;
+	const ctx = useContext(PIIContext);
+	if (!ctx) throw new Error('usePII must be used inside PIIProvider');
+	return ctx;
 }

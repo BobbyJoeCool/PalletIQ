@@ -6,29 +6,29 @@ export type AlertTone = 'error' | 'info' | 'warning';
 
 /** Per-tone playback volume (0.0–1.0). Error is loudest, Info is quietest. */
 const TONE_VOLUME: Record<AlertTone, number> = {
-  error: 1.0,
-  warning: 0.7,
-  info: 0.5,
+	error: 1.0,
+	warning: 0.7,
+	info: 0.5,
 };
 
 const TONE_SRC: Record<AlertTone, string> = {
-  error: errorSound,
-  warning: warningSound,
-  info: infoSound,
+	error: errorSound,
+	warning: warningSound,
+	info: infoSound,
 };
 
 // Preloaded once per tone so playAlert() doesn't pay a fetch/decode cost on every call —
 // building `new Audio()` fresh each time caused a ~1s gap between the triggering message
 // and the sound actually starting.
 const TONE_AUDIO: Record<AlertTone, HTMLAudioElement> = {
-  error: new Audio(TONE_SRC.error),
-  warning: new Audio(TONE_SRC.warning),
-  info: new Audio(TONE_SRC.info),
+	error: new Audio(TONE_SRC.error),
+	warning: new Audio(TONE_SRC.warning),
+	info: new Audio(TONE_SRC.info),
 };
 
 for (const tone of Object.keys(TONE_AUDIO) as AlertTone[]) {
-  TONE_AUDIO[tone].preload = 'auto';
-  TONE_AUDIO[tone].volume = TONE_VOLUME[tone];
+	TONE_AUDIO[tone].preload = 'auto';
+	TONE_AUDIO[tone].volume = TONE_VOLUME[tone];
 }
 
 /**
@@ -38,11 +38,11 @@ for (const tone of Object.keys(TONE_AUDIO) as AlertTone[]) {
  *   "warning" for non-blocking cautions (occupied location, already-stored pallet, etc.)
  */
 export function playAlert(tone: AlertTone): void {
-  const audio = TONE_AUDIO[tone];
-  audio.currentTime = 0;
-  void audio.play().catch(() => {
-    // Autoplay can be blocked before the user has interacted with the page; ignore.
-  });
+	const audio = TONE_AUDIO[tone];
+	audio.currentTime = 0;
+	void audio.play().catch(() => {
+		// Autoplay can be blocked before the user has interacted with the page; ignore.
+	});
 }
 
 /**
@@ -50,5 +50,5 @@ export function playAlert(tone: AlertTone): void {
  * @deprecated Use `playAlert('error')` directly
  */
 export function playErrorBeep(): void {
-  playAlert('error');
+	playAlert('error');
 }

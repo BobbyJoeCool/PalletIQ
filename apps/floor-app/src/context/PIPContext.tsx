@@ -1,24 +1,28 @@
 import { createContext, useContext, useState } from 'react';
 
-interface PIPQty { pallets: number; cartons: number; ssps: number }
+interface PIPQty {
+	pallets: number;
+	cartons: number;
+	ssps: number;
+}
 
 export interface PIPContainerScanResult {
-  container: {
-    id: string;
-    pullFunction: string;
-    quantity: PIPQty;
-    dpci: string;
-    descShort: string;
-  };
-  pallet: { id: number; quantity: PIPQty };
-  location: { id: string | null };
+	container: {
+		id: string;
+		pullFunction: string;
+		quantity: PIPQty;
+		dpci: string;
+		descShort: string;
+	};
+	pallet: { id: number; quantity: PIPQty };
+	location: { id: string | null };
 }
 
 interface PIPContextValue {
-  /** The most recently scanned pull container (plus its pallet/location), or null if none
-   *  has been loaded this session yet. */
-  containerData: PIPContainerScanResult | null;
-  setContainerData: (c: PIPContainerScanResult | null) => void;
+	/** The most recently scanned pull container (plus its pallet/location), or null if none
+	 *  has been loaded this session yet. */
+	containerData: PIPContainerScanResult | null;
+	setContainerData: (c: PIPContainerScanResult | null) => void;
 }
 
 const PIPContext = createContext<PIPContextValue | null>(null);
@@ -36,17 +40,17 @@ const PIPContext = createContext<PIPContextValue | null>(null);
  * tree when the session token is cleared.
  */
 export function PIPProvider({ children }: { children: React.ReactNode }) {
-  const [containerData, setContainerData] = useState<PIPContainerScanResult | null>(null);
-  return (
-    <PIPContext.Provider value={{ containerData, setContainerData }}>
-      {children}
-    </PIPContext.Provider>
-  );
+	const [containerData, setContainerData] = useState<PIPContainerScanResult | null>(null);
+	return (
+		<PIPContext.Provider value={{ containerData, setContainerData }}>
+			{children}
+		</PIPContext.Provider>
+	);
 }
 
 /** Hook that returns the current PIP context: the last-scanned container. Must be called inside a PIPProvider; throws if used outside. */
 export function usePIP(): PIPContextValue {
-  const ctx = useContext(PIPContext);
-  if (!ctx) throw new Error('usePIP must be used inside PIPProvider');
-  return ctx;
+	const ctx = useContext(PIPContext);
+	if (!ctx) throw new Error('usePIP must be used inside PIPProvider');
+	return ctx;
 }

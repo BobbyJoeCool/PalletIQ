@@ -27,24 +27,28 @@ import { DpciEntry } from '../components/shared/DpciEntry';
 
 /** Formats a location object as its canonical 8-digit id (Aisle+Bin+Level). */
 function location8(loc: { aisle: number; bin: number; level: number }): string {
-  return String(loc.aisle).padStart(3, '0') + String(loc.bin).padStart(3, '0') + String(loc.level).padStart(2, '0');
+	return (
+		String(loc.aisle).padStart(3, '0') +
+		String(loc.bin).padStart(3, '0') +
+		String(loc.level).padStart(2, '0')
+	);
 }
 
 /** Formats a "who/when" audit stamp for display, showing the zNumber (issue #7 — not the name), or an em dash if the pallet hasn't reached that stage yet. */
 function fmtUser(u: UserStamp | null, at: string | null): string {
-  if (!u || !at) return '—';
-  return `${u.zNumber} — ${new Date(at).toLocaleString()}`;
+	if (!u || !at) return '—';
+	return `${u.zNumber} — ${new Date(at).toLocaleString()}`;
 }
 
 /** Formats a date-only value (`expirationDate`) for display, or an em dash if unset. */
 function fmtDate(iso: string | null): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString();
+	if (!iso) return '—';
+	return new Date(iso).toLocaleDateString();
 }
 
 /** Converts an ISO datetime/date string to the `YYYY-MM-DD` shape `<input type="date">` needs. */
 function toDateInputValue(iso: string | null): string {
-  return iso ? iso.slice(0, 10) : '';
+	return iso ? iso.slice(0, 10) : '';
 }
 
 /**
@@ -58,51 +62,69 @@ function toDateInputValue(iso: string | null): string {
  * per direct instruction that all of them should open the numpad rather than a native input.
  */
 function useEditField(
-  value: string,
-  setValue: (v: string) => void,
-  opts?: { maxLength?: number; padOnSubmit?: boolean; onCommit?: (v: string) => void },
+	value: string,
+	setValue: (v: string) => void,
+	opts?: { maxLength?: number; padOnSubmit?: boolean; onCommit?: (v: string) => void }
 ) {
-  const { hidePanel } = useNumpad();
-  const field = useNumpadField('numpad', opts?.maxLength, opts?.padOnSubmit);
-  useEffect(() => { field.set(value); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+	const { hidePanel } = useNumpad();
+	const field = useNumpadField('numpad', opts?.maxLength, opts?.padOnSubmit);
+	useEffect(() => {
+		field.set(value);
+	}, [value]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Not memoized — always closes over the current render's `value`/`setValue`/`onCommit`;
-   *  a fresh function identity per render is harmless for a plain onClick handler. */
-  function focus() {
-    field.focus((v) => {
-      const trimmed = v.trim();
-      setValue(trimmed);
-      hidePanel();
-      opts?.onCommit?.(trimmed);
-    });
-  }
+	/** Not memoized — always closes over the current render's `value`/`setValue`/`onCommit`;
+	 *  a fresh function identity per render is harmless for a plain onClick handler. */
+	function focus() {
+		field.focus((v) => {
+			const trimmed = v.trim();
+			setValue(trimmed);
+			hidePanel();
+			opts?.onCommit?.(trimmed);
+		});
+	}
 
-  return { field, focus };
+	return { field, focus };
 }
 
 /** A numpad-driven Edit-mode entry box — tap to open the numpad, active state gets the red
  *  border/caret treatment matching every other numpad field in this app. `invalid` applies
  *  the app-wide red-wash treatment (v1.7.0) — invalid wins over active, same precedence as
  *  every other washed field. */
-function EditBox({ value, active, onFocus, width = 'w-[140px]', invalid = false }: { value: string; active: boolean; onFocus: () => void; width?: string; invalid?: boolean }) {
-  return (
-    <NumpadFieldBox
-      value={value}
-      onFocus={onFocus}
-      active={active}
-      invalid={invalid}
-      width={width}
-      centered
-      boxClass="h-[44px] px-3 rounded-[8px]"
-      valueClass="text-[20px]"
-      caretClass="w-[2px] h-[20px]"
-    />
-  );
+function EditBox({
+	value,
+	active,
+	onFocus,
+	width = 'w-[140px]',
+	invalid = false,
+}: {
+	value: string;
+	active: boolean;
+	onFocus: () => void;
+	width?: string;
+	invalid?: boolean;
+}) {
+	return (
+		<NumpadFieldBox
+			value={value}
+			onFocus={onFocus}
+			active={active}
+			invalid={invalid}
+			width={width}
+			centered
+			boxClass="h-[44px] px-3 rounded-[8px]"
+			valueClass="text-[20px]"
+			caretClass="w-[2px] h-[20px]"
+		/>
+	);
 }
 
 /** The pre-edit value shown to the right of an Edit-mode box, per direct instruction. */
 function CurrentValue({ children }: { children: React.ReactNode }) {
-  return <span className="font-ui text-[13px] text-[#9A9A9A] whitespace-nowrap">Current: {children}</span>;
+	return (
+		<span className="font-ui text-[13px] text-[#9A9A9A] whitespace-nowrap">
+			Current: {children}
+		</span>
+	);
 }
 
 type ScreenState = 'ready' | 'loaded' | 'edit';
@@ -114,480 +136,604 @@ type ScreenState = 'ready' | 'loaded' | 'edit';
  * (which routes here via `?id=`). See DevNotes/Screen-Specs/PII.md.
  */
 export function PIIPage() {
-  const { token, user } = useAuth();
-  const { setMessage, clearMessage, showError } = useMessageBar();
-  const { hidePanel } = useNumpad();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const isIM = ['IM', 'LEAD', 'MANAGER', 'ADMIN'].includes(user?.role ?? '');
+	const { token, user } = useAuth();
+	const { setMessage, clearMessage, showError } = useMessageBar();
+	const { hidePanel } = useNumpad();
+	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
+	const isIM = ['IM', 'LEAD', 'MANAGER', 'ADMIN'].includes(user?.role ?? '');
 
-  // PII#05: the loaded pallet lives in PIIProvider (mounted above the route tree, see
-  // App.tsx), not local state, so it survives navigating away and back. screenState starts
-  // at 'loaded' rather than 'ready' when a pallet is already there from a previous visit —
-  // any unsaved Edit Mode changes are never persisted here, so it never restores into 'edit'.
-  const { pallet, setPallet } = usePII();
-  const [screenState, setScreenState] = useState<ScreenState>(() => (pallet ? 'loaded' : 'ready'));
-  const screenStateRef = useRef(screenState);
-  screenStateRef.current = screenState;
+	// PII#05: the loaded pallet lives in PIIProvider (mounted above the route tree, see
+	// App.tsx), not local state, so it survives navigating away and back. screenState starts
+	// at 'loaded' rather than 'ready' when a pallet is already there from a previous visit —
+	// any unsaved Edit Mode changes are never persisted here, so it never restores into 'edit'.
+	const { pallet, setPallet } = usePII();
+	const [screenState, setScreenState] = useState<ScreenState>(() => (pallet ? 'loaded' : 'ready'));
+	const screenStateRef = useRef(screenState);
+	screenStateRef.current = screenState;
 
-  // Edit-mode field values, seeded from the loaded pallet on entering edit mode.
-  const vcpSspRef = useRef<VcpSspFieldsHandle>(null);
-  const [vcpSspState, setVcpSspState] = useState({ vcpValue: '', sspValue: '', sspPerCarton: null as number | null, invalid: false });
-  const [editCartons, setEditCartons] = useState('');
-  const sspsRef = useRef<LooseSspsFieldHandle>(null);
-  const [sspsState, setSspsState] = useState({ value: '', invalid: false });
-  const [editPallets, setEditPallets] = useState('');
-  const [editExpirationDate, setEditExpirationDate] = useState('');
-  const [reasonCode, setReasonCode] = useState('');
-  const [saving, setSaving] = useState(false);
+	// Edit-mode field values, seeded from the loaded pallet on entering edit mode.
+	const vcpSspRef = useRef<VcpSspFieldsHandle>(null);
+	const [vcpSspState, setVcpSspState] = useState({
+		vcpValue: '',
+		sspValue: '',
+		sspPerCarton: null as number | null,
+		invalid: false,
+	});
+	const [editCartons, setEditCartons] = useState('');
+	const sspsRef = useRef<LooseSspsFieldHandle>(null);
+	const [sspsState, setSspsState] = useState({ value: '', invalid: false });
+	const [editPallets, setEditPallets] = useState('');
+	const [editExpirationDate, setEditExpirationDate] = useState('');
+	const [reasonCode, setReasonCode] = useState('');
+	const [saving, setSaving] = useState(false);
 
-  // Every Edit-mode box is numpad-driven, including Expiration Date (v1.7.0 — rebuilt as
-  // the same Month/Day/Year chain PAR uses, replacing the native `<input type="date">` this
-  // screen used before). VCP/SSP/SSPs on Pallet each re-check the trio on their own commit,
-  // using the other two's current state — whichever one the worker just defocused is
-  // always included via its own fresh value.
+	// Every Edit-mode box is numpad-driven, including Expiration Date (v1.7.0 — rebuilt as
+	// the same Month/Day/Year chain PAR uses, replacing the native `<input type="date">` this
+	// screen used before). VCP/SSP/SSPs on Pallet each re-check the trio on their own commit,
+	// using the other two's current state — whichever one the worker just defocused is
+	// always included via its own fresh value.
 
-  /** DPCI entry chain (issue #159) — the same shared hook PAR/IID/ISI use, so a worker
-   *  correcting a pallet's DPCI here gets the identical Dept→Class→Item auto-advance and
-   *  real-time existence check as those screens, instead of the plain independent-EditBox
-   *  treatment every other Edit-mode field on this screen still uses. Deliberate behavior
-   *  addition, not just a markup swap — previously this screen had no client-side DPCI
-   *  check at all, relying entirely on the server rejecting an invalid combination at Save
-   *  time; now an invalid in-progress edit washes red and shows an error immediately,
-   *  matching PAR/IID/ISI's own UX. Save's own gating is untouched (still gated only on
-   *  `changedFields` being non-empty, not on `dpciInvalid`) — not extending further than
-   *  what was actually asked for. */
-  const dpciFields = useDpciFields<{ dpci: string }>({
-    fetch: useCallback((digits) => apiFetch<{ dpci: string }>(`/api/items/dpci/${digits}`, token!), [token]),
-    onNotFound: useCallback(() => {
-      showError('DPCI not found');
-    }, [showError]),
-  });
-  const cartonsEdit = useEditField(editCartons, setEditCartons);
-  const palletsEdit = useEditField(editPallets, setEditPallets);
-  // Set when the server rejects a save with EXPIRATION_NEEDS_CONFIRM (the date is 1-3
-  // months out) — showing the confirm popup below; confirming re-submits the exact same
-  // body with confirmNearExpiration added.
-  const [expirationConfirmPending, setExpirationConfirmPending] = useState(false);
+	/** DPCI entry chain (issue #159) — the same shared hook PAR/IID/ISI use, so a worker
+	 *  correcting a pallet's DPCI here gets the identical Dept→Class→Item auto-advance and
+	 *  real-time existence check as those screens, instead of the plain independent-EditBox
+	 *  treatment every other Edit-mode field on this screen still uses. Deliberate behavior
+	 *  addition, not just a markup swap — previously this screen had no client-side DPCI
+	 *  check at all, relying entirely on the server rejecting an invalid combination at Save
+	 *  time; now an invalid in-progress edit washes red and shows an error immediately,
+	 *  matching PAR/IID/ISI's own UX. Save's own gating is untouched (still gated only on
+	 *  `changedFields` being non-empty, not on `dpciInvalid`) — not extending further than
+	 *  what was actually asked for. */
+	const dpciFields = useDpciFields<{ dpci: string }>({
+		fetch: useCallback(
+			(digits) => apiFetch<{ dpci: string }>(`/api/items/dpci/${digits}`, token!),
+			[token]
+		),
+		onNotFound: useCallback(() => {
+			showError('DPCI not found');
+		}, [showError]),
+	});
+	const cartonsEdit = useEditField(editCartons, setEditCartons);
+	const palletsEdit = useEditField(editPallets, setEditPallets);
+	// Set when the server rejects a save with EXPIRATION_NEEDS_CONFIRM (the date is 1-3
+	// months out) — showing the confirm popup below; confirming re-submits the exact same
+	// body with confirmNearExpiration added.
+	const [expirationConfirmPending, setExpirationConfirmPending] = useState(false);
 
-  // Expiration Date — shared Month/Day/Year chain (Feature 10 / issue #163), now the
-  // same canonical implementation PAR uses — including PAR's own ref-based fix for a
-  // stale-Month/Day-value bug that this screen's prior hand-rolled version (reading
-  // `monthField.value`/`dayField.value` directly inside later handlers, the exact shape
-  // that caused PAR's own bug) very likely also carried, just never reported.
-  // `checkTooSoon` stays off — PII intentionally omits that client-side pre-check,
-  // relying on the server's `EXPIRATION_NEEDS_CONFIRM` confirm popup instead (see below).
-  const expirationFields = useExpirationDateFields({
-    onChange: setEditExpirationDate,
-    onComplete: hidePanel,
-  });
-  const {
-    monthField, dayField, yearField, monthInvalid, dayInvalid,
-    focusMonthField, focusDayField, focusYearField,
-  } = expirationFields;
+	// Expiration Date — shared Month/Day/Year chain (Feature 10 / issue #163), now the
+	// same canonical implementation PAR uses — including PAR's own ref-based fix for a
+	// stale-Month/Day-value bug that this screen's prior hand-rolled version (reading
+	// `monthField.value`/`dayField.value` directly inside later handlers, the exact shape
+	// that caused PAR's own bug) very likely also carried, just never reported.
+	// `checkTooSoon` stays off — PII intentionally omits that client-side pre-check,
+	// relying on the server's `EXPIRATION_NEEDS_CONFIRM` confirm popup instead (see below).
+	const expirationFields = useExpirationDateFields({
+		onChange: setEditExpirationDate,
+		onComplete: hidePanel,
+	});
+	const {
+		monthField,
+		dayField,
+		yearField,
+		monthInvalid,
+		dayInvalid,
+		focusMonthField,
+		focusDayField,
+		focusYearField,
+	} = expirationFields;
 
-  /** Self-validating Pallet ID field (Feature 9, Phase 1) — owns its own numpad state,
-   *  existence-check, invalid-wash, and Demo Scanner registration internally; PII only
-   *  supplies the fetch call and reacts to the outcome. Replaces the old `loadPallet`/
-   *  `handlePalletIdChange`/`pidValue`/`palletInvalid`/`palletFieldRef` bundle. */
-  const pidField = usePalletIdField<PIIPalletData>({
-    fetch: useCallback((pid: string) => apiFetch<PIIPalletData>(`/api/pallets/${pid}`, token!), [token]),
-    onBeforeResolve: useCallback(() => {
-      hidePanel();
-      clearMessage();
-      // A new scan while editing discards unsaved changes without a confirmation prompt —
-      // this is a demo-scope simplification of PII.md's confirm-before-discard. Read via
-      // ref (not a direct dependency) since this callback only recreates when `fetch`
-      // does — see usePalletIdField's own doc for why its `resolve` deliberately doesn't
-      // re-subscribe to onBeforeResolve/onResolved/onNotFound on every render.
-      if (screenStateRef.current === 'edit') setScreenState('loaded');
-    }, [hidePanel, clearMessage]),
-    onResolved: useCallback((data: PIIPalletData) => {
-      setPallet(data);
-      setScreenState('loaded');
-    }, [setPallet]),
-    onNotFound: useCallback(() => {
-      showError('Pallet not found');
-      // Field intentionally left as-typed (issue PII#01) — the worker should be able to
-      // see and correct what they actually entered, not have it silently wiped.
-      setPallet(null);
-      setScreenState('ready');
-    }, [showError, setPallet]),
-  });
+	/** Self-validating Pallet ID field (Feature 9, Phase 1) — owns its own numpad state,
+	 *  existence-check, invalid-wash, and Demo Scanner registration internally; PII only
+	 *  supplies the fetch call and reacts to the outcome. Replaces the old `loadPallet`/
+	 *  `handlePalletIdChange`/`pidValue`/`palletInvalid`/`palletFieldRef` bundle. */
+	const pidField = usePalletIdField<PIIPalletData>({
+		fetch: useCallback(
+			(pid: string) => apiFetch<PIIPalletData>(`/api/pallets/${pid}`, token!),
+			[token]
+		),
+		onBeforeResolve: useCallback(() => {
+			hidePanel();
+			clearMessage();
+			// A new scan while editing discards unsaved changes without a confirmation prompt —
+			// this is a demo-scope simplification of PII.md's confirm-before-discard. Read via
+			// ref (not a direct dependency) since this callback only recreates when `fetch`
+			// does — see usePalletIdField's own doc for why its `resolve` deliberately doesn't
+			// re-subscribe to onBeforeResolve/onResolved/onNotFound on every render.
+			if (screenStateRef.current === 'edit') setScreenState('loaded');
+		}, [hidePanel, clearMessage]),
+		onResolved: useCallback(
+			(data: PIIPalletData) => {
+				setPallet(data);
+				setScreenState('loaded');
+			},
+			[setPallet]
+		),
+		onNotFound: useCallback(() => {
+			showError('Pallet not found');
+			// Field intentionally left as-typed (issue PII#01) — the worker should be able to
+			// see and correct what they actually entered, not have it silently wiped.
+			setPallet(null);
+			setScreenState('ready');
+		}, [showError, setPallet]),
+	});
 
-  // Seeds the field's displayed value from a persisted pallet on mount (a fresh page load
-  // never ran the focus-and-type flow that would normally populate it) — mirrors the old
-  // `pidValue` lazy-initializer's one-time-only semantics exactly.
-  useEffect(() => {
-    if (pallet) pidField.field.set(String(pallet.pid));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+	// Seeds the field's displayed value from a persisted pallet on mount (a fresh page load
+	// never ran the focus-and-type flow that would normally populate it) — mirrors the old
+	// `pidValue` lazy-initializer's one-time-only semantics exactly.
+	useEffect(() => {
+		if (pallet) pidField.field.set(String(pallet.pid));
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
-  useEffect(() => {
-    // React re-runs this effect whenever the dependency's value changes in *either*
-    // direction — including the very first successful scan, which flips it true→false
-    // (ready→loaded). Without this guard that transition re-scheduled a focus call too,
-    // reopening the numpad right after the field's own `onBeforeResolve`'s `hidePanel()`
-    // had just closed it (issue #55 — only ever visible on the first scan of a session,
-    // since every load after that starts from 'loaded' already, so the dependency stays
-    // false→false and the effect doesn't re-run at all).
-    if (screenState !== 'ready') return;
-    const id = setTimeout(() => pidField.focusField(), 50);
-    return () => clearTimeout(id);
-    // Only re-run when returning to the ready state — not on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenState === 'ready']);
+	useEffect(() => {
+		// React re-runs this effect whenever the dependency's value changes in *either*
+		// direction — including the very first successful scan, which flips it true→false
+		// (ready→loaded). Without this guard that transition re-scheduled a focus call too,
+		// reopening the numpad right after the field's own `onBeforeResolve`'s `hidePanel()`
+		// had just closed it (issue #55 — only ever visible on the first scan of a session,
+		// since every load after that starts from 'loaded' already, so the dependency stays
+		// false→false and the effect doesn't re-run at all).
+		if (screenState !== 'ready') return;
+		const id = setTimeout(() => pidField.focusField(), 50);
+		return () => clearTimeout(id);
+		// Only re-run when returning to the ready state — not on every render.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [screenState === 'ready']);
 
-  // Pre-population via ?id= (LiveId taps navigate to /pallet?id=<pid>).
-  const idParam = searchParams.get('id');
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount effect (URL ?id= pre-population)
-    if (idParam) pidField.loadPalletId(idParam);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idParam]);
+	// Pre-population via ?id= (LiveId taps navigate to /pallet?id=<pid>).
+	const idParam = searchParams.get('id');
+	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount effect (URL ?id= pre-population)
+		if (idParam) pidField.loadPalletId(idParam);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [idParam]);
 
-  /** Seeds the edit-mode fields from the currently loaded pallet and switches to the edit state. */
-  function enterEditMode() {
-    if (!pallet) return;
-    dpciFields.setFromDpci(fmtDpci(pallet.dpci));
-    setEditCartons(String(pallet.currentCartons));
-    sspsRef.current?.set(String(pallet.currentSSPs));
-    setEditPallets(String(pallet.currentPallets));
-    setEditExpirationDate(toDateInputValue(pallet.expirationDate));
-    expirationFields.setFromIso(toDateInputValue(pallet.expirationDate));
-    setReasonCode('');
-    setExpirationConfirmPending(false);
-    vcpSspRef.current?.set(String(pallet.vcp), String(pallet.ssp));
-    setScreenState('edit');
-  }
+	/** Seeds the edit-mode fields from the currently loaded pallet and switches to the edit state. */
+	function enterEditMode() {
+		if (!pallet) return;
+		dpciFields.setFromDpci(fmtDpci(pallet.dpci));
+		setEditCartons(String(pallet.currentCartons));
+		sspsRef.current?.set(String(pallet.currentSSPs));
+		setEditPallets(String(pallet.currentPallets));
+		setEditExpirationDate(toDateInputValue(pallet.expirationDate));
+		expirationFields.setFromIso(toDateInputValue(pallet.expirationDate));
+		setReasonCode('');
+		setExpirationConfirmPending(false);
+		vcpSspRef.current?.set(String(pallet.vcp), String(pallet.ssp));
+		setScreenState('edit');
+	}
 
-  /** Discards edit-mode changes and returns to the loaded (read-only) state. */
-  function cancelEdit() {
-    setScreenState('loaded');
-  }
+	/** Discards edit-mode changes and returns to the loaded (read-only) state. */
+	function cancelEdit() {
+		setScreenState('loaded');
+	}
 
-  /** Submits only the edit-mode fields that actually changed via PATCH /api/pallets/:pid, then re-loads the pallet. */
-  /**
-   * The PATCH body fields that actually differ from the loaded pallet — parsed/semantic
-   * comparison (e.g. VCP typed as "012" counts as unchanged if it was already 12), not a
-   * raw string comparison. Recomputed as the worker edits; also drives the Save button's
-   * disabled state (issue #66 — Save used to go through with an empty body, silently
-   * "succeeding" without changing anything, as long as a reason code happened to be picked).
-   */
-  const changedFields = useMemo(() => {
-    if (!pallet) return {};
-    const body: Record<string, unknown> = {};
+	/** Submits only the edit-mode fields that actually changed via PATCH /api/pallets/:pid, then re-loads the pallet. */
+	/**
+	 * The PATCH body fields that actually differ from the loaded pallet — parsed/semantic
+	 * comparison (e.g. VCP typed as "012" counts as unchanged if it was already 12), not a
+	 * raw string comparison. Recomputed as the worker edits; also drives the Save button's
+	 * disabled state (issue #66 — Save used to go through with an empty body, silently
+	 * "succeeding" without changing anything, as long as a reason code happened to be picked).
+	 */
+	const changedFields = useMemo(() => {
+		if (!pallet) return {};
+		const body: Record<string, unknown> = {};
 
-    const dept = parseInt(dpciFields.deptField.value, 10);
-    const cls = parseInt(dpciFields.classField.value, 10);
-    const itm = parseInt(dpciFields.itemField.value, 10);
-    if (!isNaN(dept) && !isNaN(cls) && !isNaN(itm) &&
-        (dept !== pallet.dpci.dept || cls !== pallet.dpci.class || itm !== pallet.dpci.item)) {
-      body.dpci = { dept, class: cls, item: itm };
-    }
-    const vcp = parseInt(vcpSspState.vcpValue, 10);
-    if (!isNaN(vcp) && vcp !== pallet.vcp) body.vcp = vcp;
-    const ssp = parseInt(vcpSspState.sspValue, 10);
-    if (!isNaN(ssp) && ssp !== pallet.ssp) body.ssp = ssp;
-    const cartons = parseInt(editCartons, 10);
-    if (!isNaN(cartons) && cartons !== pallet.currentCartons) body.currentCartons = cartons;
-    const ssps = parseInt(sspsState.value, 10);
-    if (!isNaN(ssps) && ssps !== pallet.currentSSPs) body.currentSSPs = ssps;
-    const pallets = parseInt(editPallets, 10);
-    if (!isNaN(pallets) && pallets !== pallet.currentPallets) body.currentPallets = pallets;
-    if (editExpirationDate !== toDateInputValue(pallet.expirationDate)) {
-      body.expirationDate = editExpirationDate || null;
-    }
+		const dept = parseInt(dpciFields.deptField.value, 10);
+		const cls = parseInt(dpciFields.classField.value, 10);
+		const itm = parseInt(dpciFields.itemField.value, 10);
+		if (
+			!isNaN(dept) &&
+			!isNaN(cls) &&
+			!isNaN(itm) &&
+			(dept !== pallet.dpci.dept || cls !== pallet.dpci.class || itm !== pallet.dpci.item)
+		) {
+			body.dpci = { dept, class: cls, item: itm };
+		}
+		const vcp = parseInt(vcpSspState.vcpValue, 10);
+		if (!isNaN(vcp) && vcp !== pallet.vcp) body.vcp = vcp;
+		const ssp = parseInt(vcpSspState.sspValue, 10);
+		if (!isNaN(ssp) && ssp !== pallet.ssp) body.ssp = ssp;
+		const cartons = parseInt(editCartons, 10);
+		if (!isNaN(cartons) && cartons !== pallet.currentCartons) body.currentCartons = cartons;
+		const ssps = parseInt(sspsState.value, 10);
+		if (!isNaN(ssps) && ssps !== pallet.currentSSPs) body.currentSSPs = ssps;
+		const pallets = parseInt(editPallets, 10);
+		if (!isNaN(pallets) && pallets !== pallet.currentPallets) body.currentPallets = pallets;
+		if (editExpirationDate !== toDateInputValue(pallet.expirationDate)) {
+			body.expirationDate = editExpirationDate || null;
+		}
 
-    return body;
-  }, [pallet, dpciFields.deptField.value, dpciFields.classField.value, dpciFields.itemField.value, vcpSspState.vcpValue, vcpSspState.sspValue, editCartons, sspsState.value, editPallets, editExpirationDate]);
+		return body;
+	}, [
+		pallet,
+		dpciFields.deptField.value,
+		dpciFields.classField.value,
+		dpciFields.itemField.value,
+		vcpSspState.vcpValue,
+		vcpSspState.sspValue,
+		editCartons,
+		sspsState.value,
+		editPallets,
+		editExpirationDate,
+	]);
 
-  const hasChanges = Object.keys(changedFields).length > 0;
+	const hasChanges = Object.keys(changedFields).length > 0;
 
-  /** Submits the edit body via PATCH; `confirmNearExpiration` is only set on the resend after the worker accepts the within-3-months warning. */
-  async function submitEdit(confirmNearExpiration?: boolean) {
-    if (!pallet) return;
-    setSaving(true);
-    try {
-      const { prefix: reasonPrefix, number: reasonNumber } = splitReasonCode(reasonCode);
-      const body: Record<string, unknown> = { ...changedFields, reasonPrefix, reasonNumber };
-      if (confirmNearExpiration) body.confirmNearExpiration = true;
+	/** Submits the edit body via PATCH; `confirmNearExpiration` is only set on the resend after the worker accepts the within-3-months warning. */
+	async function submitEdit(confirmNearExpiration?: boolean) {
+		if (!pallet) return;
+		setSaving(true);
+		try {
+			const { prefix: reasonPrefix, number: reasonNumber } = splitReasonCode(reasonCode);
+			const body: Record<string, unknown> = { ...changedFields, reasonPrefix, reasonNumber };
+			if (confirmNearExpiration) body.confirmNearExpiration = true;
 
-      await apiFetch(`/api/pallets/${pallet.pid}`, token!, {
-        method: 'PATCH',
-        body: JSON.stringify(body),
-      });
+			await apiFetch(`/api/pallets/${pallet.pid}`, token!, {
+				method: 'PATCH',
+				body: JSON.stringify(body),
+			});
 
-      playAlert('info');
-      setMessage({ type: 'success', text: `Pallet ${pallet.pid} updated` });
-      setExpirationConfirmPending(false);
-      setScreenState('loaded');
-      pidField.loadPalletId(String(pallet.pid));
-    } catch (err) {
-      const code = err instanceof Error ? err.message : '';
-      if (code === 'EXPIRATION_NEEDS_CONFIRM') {
-        // Not a failure — surfaces the confirm popup below instead of an error message.
-        setExpirationConfirmPending(true);
-        return;
-      }
-      playAlert('error');
-      if (code === 'INVALID_VCP_SSP_RATIO') vcpSspRef.current?.markInvalid();
-      if (code === 'SSPS_EXCEED_CARTON') sspsRef.current?.markInvalid();
-      const text = code === 'EXPIRATION_TOO_SOON'
-        ? 'Expiration Date must be at least 1 month out'
-        : code === 'INVALID_VCP_SSP_RATIO'
-        ? 'SSP must divide evenly into VCP'
-        : code === 'SSPS_EXCEED_CARTON'
-        ? 'SSPs on Pallet must be less than a full carton (VCP ÷ SSP)'
-        : `Update failed — ${code || 'please try again'}`;
-      setMessage({ type: 'error', text });
-    } finally {
-      setSaving(false);
-    }
-  }
+			playAlert('info');
+			setMessage({ type: 'success', text: `Pallet ${pallet.pid} updated` });
+			setExpirationConfirmPending(false);
+			setScreenState('loaded');
+			pidField.loadPalletId(String(pallet.pid));
+		} catch (err) {
+			const code = err instanceof Error ? err.message : '';
+			if (code === 'EXPIRATION_NEEDS_CONFIRM') {
+				// Not a failure — surfaces the confirm popup below instead of an error message.
+				setExpirationConfirmPending(true);
+				return;
+			}
+			playAlert('error');
+			if (code === 'INVALID_VCP_SSP_RATIO') vcpSspRef.current?.markInvalid();
+			if (code === 'SSPS_EXCEED_CARTON') sspsRef.current?.markInvalid();
+			const text =
+				code === 'EXPIRATION_TOO_SOON'
+					? 'Expiration Date must be at least 1 month out'
+					: code === 'INVALID_VCP_SSP_RATIO'
+						? 'SSP must divide evenly into VCP'
+						: code === 'SSPS_EXCEED_CARTON'
+							? 'SSPs on Pallet must be less than a full carton (VCP ÷ SSP)'
+							: `Update failed — ${code || 'please try again'}`;
+			setMessage({ type: 'error', text });
+		} finally {
+			setSaving(false);
+		}
+	}
 
-  function saveEdit() {
-    if (!pallet || saving || !hasChanges) return;
-    if (!reasonCode) {
-      setMessage({ type: 'error', text: 'A reason code is required to save changes' });
-      return;
-    }
-    void submitEdit();
-  }
+	function saveEdit() {
+		if (!pallet || saving || !hasChanges) return;
+		if (!reasonCode) {
+			setMessage({ type: 'error', text: 'A reason code is required to save changes' });
+			return;
+		}
+		void submitEdit();
+	}
 
-  /** Worker accepted the "expiration within 3 months" warning — resend with the confirm flag. */
-  function confirmNearExpirationAndSave() {
-    void submitEdit(true);
-  }
+	/** Worker accepted the "expiration within 3 months" warning — resend with the confirm flag. */
+	function confirmNearExpirationAndSave() {
+		void submitEdit(true);
+	}
 
-  /** Navigates to LII for the pallet's current location. */
-  function goToLocation() {
-    if (!pallet?.location) return;
-    navigate(`/location?id=${location8(pallet.location)}`);
-  }
+	/** Navigates to LII for the pallet's current location. */
+	function goToLocation() {
+		if (!pallet?.location) return;
+		navigate(`/location?id=${location8(pallet.location)}`);
+	}
 
-  // ── Render ───────────────────────────────────────────────────────────────────
+	// ── Render ───────────────────────────────────────────────────────────────────
 
-  return (
-    <div className="absolute inset-0 flex flex-col p-6 gap-4 select-none">
-      <NumpadFieldBox
-        label="Pallet ID"
-        value={pidField.field.value}
-        onFocus={pidField.focusField}
-        active={pidField.field.isActive}
-        invalid={pidField.invalid}
-        width={PALLET_ID_SIZE_PRESETS.default.width}
-        boxClass={PALLET_ID_SIZE_PRESETS.default.boxClass}
-        valueClass={PALLET_ID_SIZE_PRESETS.default.valueClass}
-        caretClass={PALLET_ID_SIZE_PRESETS.default.caretClass}
-      />
+	return (
+		<div className="absolute inset-0 flex flex-col p-6 gap-4 select-none">
+			<NumpadFieldBox
+				label="Pallet ID"
+				value={pidField.field.value}
+				onFocus={pidField.focusField}
+				active={pidField.field.isActive}
+				invalid={pidField.invalid}
+				width={PALLET_ID_SIZE_PRESETS.default.width}
+				boxClass={PALLET_ID_SIZE_PRESETS.default.boxClass}
+				valueClass={PALLET_ID_SIZE_PRESETS.default.valueClass}
+				caretClass={PALLET_ID_SIZE_PRESETS.default.caretClass}
+			/>
 
-      {pidField.loading && <p className="font-ui text-[16px] text-[#9A9A9A] animate-pulse">Loading…</p>}
+			{pidField.loading && (
+				<p className="font-ui text-[16px] text-[#9A9A9A] animate-pulse">Loading…</p>
+			)}
 
-      {pallet && screenState !== 'ready' && (
-        <div className={`flex-1 flex flex-col overflow-y-auto ${screenState === 'edit' ? 'max-w-[720px]' : 'max-w-[1100px]'}`}>
-          <DataRow label="Pallet ID"><LiveId type="pallet" id={String(pallet.pid)} /></DataRow>
+			{pallet && screenState !== 'ready' && (
+				<div
+					className={`flex-1 flex flex-col overflow-y-auto ${screenState === 'edit' ? 'max-w-[720px]' : 'max-w-[1100px]'}`}
+				>
+					<DataRow label="Pallet ID">
+						<LiveId type="pallet" id={String(pallet.pid)} />
+					</DataRow>
 
-          {screenState === 'edit' ? (
-            <>
-              <div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
-                <span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">DPCI</span>
-                <DpciEntry
-                  fields={dpciFields}
-                  widths={['w-[76px]', 'w-[64px]', 'w-[92px]']}
-                  boxClass="h-[44px] px-3 rounded-[8px]"
-                  valueClass="text-[20px]"
-                  caretClass="w-[2px] h-[20px]"
-                  centered
-                />
-                <CurrentValue>{fmtDpci(pallet.dpci)}</CurrentValue>
-              </div>
-              <ItemDescription value={pallet.descShort} />
-              <div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
-                <span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">VCP / SSP</span>
-                <VcpSspFields
-                  ref={vcpSspRef}
-                  onChange={setVcpSspState}
-                  setMessage={setMessage}
-                  playAlert={playAlert}
-                  boxClass="h-[44px] px-3 rounded-[8px]"
-                  valueClass="text-[20px]"
-                  caretClass="w-[2px] h-[20px]"
-                  centered
-                  vcpWidth="w-[90px]"
-                  sspWidth="w-[90px]"
-                  separator={<span className="text-[#555]">/</span>}
-                  wrapperClass="flex items-center gap-3"
-                  sspPerCartonDisplay="inline"
-                />
-                <CurrentValue>{pallet.vcp}/{pallet.ssp}</CurrentValue>
-              </div>
-              <div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
-                <span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">Total Cartons</span>
-                <EditBox value={cartonsEdit.field.value} active={cartonsEdit.field.isActive} onFocus={cartonsEdit.focus} />
-                <CurrentValue>{pallet.currentCartons}</CurrentValue>
-              </div>
-              <div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
-                <span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">SSPs on Pallet</span>
-                <LooseSspsField
-                  ref={sspsRef}
-                  sspPerCarton={vcpSspState.sspPerCarton}
-                  onChange={setSspsState}
-                  // Feature 12 (#167): confirming auto-advances to the next edit field
-                  // (Full Pallets) along the field sequence (#214).
-                  onConfirm={advanceField}
-                  setMessage={setMessage}
-                  playAlert={playAlert}
-                  width="w-[140px]"
-                  boxClass="h-[44px] px-3 rounded-[8px]"
-                  valueClass="text-[20px]"
-                  caretClass="w-[2px] h-[20px]"
-                  centered
-                />
-                <CurrentValue>{pallet.currentSSPs}</CurrentValue>
-              </div>
-              <div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
-                <span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">Full Pallets</span>
-                <EditBox value={palletsEdit.field.value} active={palletsEdit.field.isActive} onFocus={palletsEdit.focus} />
-                <CurrentValue>{pallet.currentPallets}</CurrentValue>
-              </div>
-              <div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
-                <span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">
-                  Expiration Date
-                  {pallet.requiresExpirationDate && !editExpirationDate && (
-                    <span className="ml-2 font-ui text-[11px] font-semibold text-[#FF6666] normal-case tracking-normal">Required for this item</span>
-                  )}
-                </span>
-                {/* Month/Day/Year numpad chain (v1.7.0), matching PAR's exact format. */}
-                <div className="flex items-center gap-2">
-                  <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Month</span>
-                  <EditBox value={monthField.value} active={monthField.isActive} onFocus={focusMonthField} width="w-[64px]" invalid={monthInvalid} />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Day</span>
-                  <EditBox value={dayField.value} active={dayField.isActive} onFocus={focusDayField} width="w-[64px]" invalid={dayInvalid} />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">Year</span>
-                  <EditBox value={yearField.value} active={yearField.isActive} onFocus={focusYearField} width="w-[84px]" />
-                </div>
-                <CurrentValue>{fmtDate(pallet.expirationDate)}</CurrentValue>
-              </div>
-              <div className="flex items-start gap-2 py-2 border-b border-[#1A1A1A]">
-                <span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider pt-3">Reason Code</span>
-                <div className="w-[280px]">
-                  <ReasonCodeField domain="PALLET_ADJUST" value={reasonCode} onChange={setReasonCode} label="" size="compact" />
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="flex gap-8">
-              <div className="flex-1 flex flex-col">
-                <DataRow label="DPCI"><LiveId type="dpci" id={fmtDpci(pallet.dpci)} /></DataRow>
-                <ItemDescription value={pallet.descShort} />
-                <DataRow label="UPC"><LiveId type="upc" id={pallet.upc} /></DataRow>
-                <DataRow label="VCP / SSP">
-                  {pallet.vcp} / {pallet.ssp}
-                  <span className="ml-3 font-ui text-[13px] text-[#9A9A9A]">
-                    {pallet.vcp / pallet.ssp} SSPs per Carton
-                  </span>
-                </DataRow>
-                <DataRow label="Total Cartons">{pallet.currentCartons}</DataRow>
-                <DataRow label="SSPs on Pallet">{pallet.currentSSPs}</DataRow>
-                <DataRow label="Full Pallets">{pallet.currentPallets}</DataRow>
-                <DataRow label="PO Number">{pallet.poNumber ?? '—'}</DataRow>
-                <DataRow label="Appointment Number">{pallet.apptNumber ?? '—'}</DataRow>
-                <DataRow label="Expiration Date">
-                  {fmtDate(pallet.expirationDate)}
-                  {pallet.requiresExpirationDate && !pallet.expirationDate && (
-                    <span className="ml-2 font-ui text-[12px] font-semibold text-[#FF6666]">Required for this item</span>
-                  )}
-                </DataRow>
-              </div>
-              <div className="flex-1 flex flex-col">
-                <DataRow label="Status"><StatusBadge status={pallet.status} /></DataRow>
-                <DataRow label="Current Location">
-                  {pallet.location ? <LiveId type="location" id={location8(pallet.location)} /> : '—'}
-                </DataRow>
-                <DataRow label="Received By">{fmtUser(pallet.receivedBy, pallet.receivedAt)}</DataRow>
-                <DataRow label="Put By">{fmtUser(pallet.putBy, pallet.putAt)}</DataRow>
-                <DataRow label="Last Pulled By">{fmtUser(pallet.lastPulledBy, pallet.lastPulledAt)}</DataRow>
+					{screenState === 'edit' ? (
+						<>
+							<div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
+								<span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									DPCI
+								</span>
+								<DpciEntry
+									fields={dpciFields}
+									widths={['w-[76px]', 'w-[64px]', 'w-[92px]']}
+									boxClass="h-[44px] px-3 rounded-[8px]"
+									valueClass="text-[20px]"
+									caretClass="w-[2px] h-[20px]"
+									centered
+								/>
+								<CurrentValue>{fmtDpci(pallet.dpci)}</CurrentValue>
+							</div>
+							<ItemDescription value={pallet.descShort} />
+							<div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
+								<span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									VCP / SSP
+								</span>
+								<VcpSspFields
+									ref={vcpSspRef}
+									onChange={setVcpSspState}
+									setMessage={setMessage}
+									playAlert={playAlert}
+									boxClass="h-[44px] px-3 rounded-[8px]"
+									valueClass="text-[20px]"
+									caretClass="w-[2px] h-[20px]"
+									centered
+									vcpWidth="w-[90px]"
+									sspWidth="w-[90px]"
+									separator={<span className="text-[#555]">/</span>}
+									wrapperClass="flex items-center gap-3"
+									sspPerCartonDisplay="inline"
+								/>
+								<CurrentValue>
+									{pallet.vcp}/{pallet.ssp}
+								</CurrentValue>
+							</div>
+							<div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
+								<span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									Total Cartons
+								</span>
+								<EditBox
+									value={cartonsEdit.field.value}
+									active={cartonsEdit.field.isActive}
+									onFocus={cartonsEdit.focus}
+								/>
+								<CurrentValue>{pallet.currentCartons}</CurrentValue>
+							</div>
+							<div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
+								<span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									SSPs on Pallet
+								</span>
+								<LooseSspsField
+									ref={sspsRef}
+									sspPerCarton={vcpSspState.sspPerCarton}
+									onChange={setSspsState}
+									// Feature 12 (#167): confirming auto-advances to the next edit field
+									// (Full Pallets) along the field sequence (#214).
+									onConfirm={advanceField}
+									setMessage={setMessage}
+									playAlert={playAlert}
+									width="w-[140px]"
+									boxClass="h-[44px] px-3 rounded-[8px]"
+									valueClass="text-[20px]"
+									caretClass="w-[2px] h-[20px]"
+									centered
+								/>
+								<CurrentValue>{pallet.currentSSPs}</CurrentValue>
+							</div>
+							<div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
+								<span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									Full Pallets
+								</span>
+								<EditBox
+									value={palletsEdit.field.value}
+									active={palletsEdit.field.isActive}
+									onFocus={palletsEdit.focus}
+								/>
+								<CurrentValue>{pallet.currentPallets}</CurrentValue>
+							</div>
+							<div className="flex items-center gap-3 py-2 border-b border-[#1A1A1A]">
+								<span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+									Expiration Date
+									{pallet.requiresExpirationDate && !editExpirationDate && (
+										<span className="ml-2 font-ui text-[11px] font-semibold text-[#FF6666] normal-case tracking-normal">
+											Required for this item
+										</span>
+									)}
+								</span>
+								{/* Month/Day/Year numpad chain (v1.7.0), matching PAR's exact format. */}
+								<div className="flex items-center gap-2">
+									<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+										Month
+									</span>
+									<EditBox
+										value={monthField.value}
+										active={monthField.isActive}
+										onFocus={focusMonthField}
+										width="w-[64px]"
+										invalid={monthInvalid}
+									/>
+								</div>
+								<div className="flex items-center gap-2">
+									<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+										Day
+									</span>
+									<EditBox
+										value={dayField.value}
+										active={dayField.isActive}
+										onFocus={focusDayField}
+										width="w-[64px]"
+										invalid={dayInvalid}
+									/>
+								</div>
+								<div className="flex items-center gap-2">
+									<span className="font-ui text-[13px] font-medium text-[#9A9A9A] uppercase tracking-wider">
+										Year
+									</span>
+									<EditBox
+										value={yearField.value}
+										active={yearField.isActive}
+										onFocus={focusYearField}
+										width="w-[84px]"
+									/>
+								</div>
+								<CurrentValue>{fmtDate(pallet.expirationDate)}</CurrentValue>
+							</div>
+							<div className="flex items-start gap-2 py-2 border-b border-[#1A1A1A]">
+								<span className="w-[180px] shrink-0 font-ui text-[15px] font-medium text-[#9A9A9A] uppercase tracking-wider pt-3">
+									Reason Code
+								</span>
+								<div className="w-[280px]">
+									<ReasonCodeField
+										domain="PALLET_ADJUST"
+										value={reasonCode}
+										onChange={setReasonCode}
+										label=""
+										size="compact"
+									/>
+								</div>
+							</div>
+						</>
+					) : (
+						<div className="flex gap-8">
+							<div className="flex-1 flex flex-col">
+								<DataRow label="DPCI">
+									<LiveId type="dpci" id={fmtDpci(pallet.dpci)} />
+								</DataRow>
+								<ItemDescription value={pallet.descShort} />
+								<DataRow label="UPC">
+									<LiveId type="upc" id={pallet.upc} />
+								</DataRow>
+								<DataRow label="VCP / SSP">
+									{pallet.vcp} / {pallet.ssp}
+									<span className="ml-3 font-ui text-[13px] text-[#9A9A9A]">
+										{pallet.vcp / pallet.ssp} SSPs per Carton
+									</span>
+								</DataRow>
+								<DataRow label="Total Cartons">{pallet.currentCartons}</DataRow>
+								<DataRow label="SSPs on Pallet">{pallet.currentSSPs}</DataRow>
+								<DataRow label="Full Pallets">{pallet.currentPallets}</DataRow>
+								<DataRow label="PO Number">{pallet.poNumber ?? '—'}</DataRow>
+								<DataRow label="Appointment Number">{pallet.apptNumber ?? '—'}</DataRow>
+								<DataRow label="Expiration Date">
+									{fmtDate(pallet.expirationDate)}
+									{pallet.requiresExpirationDate && !pallet.expirationDate && (
+										<span className="ml-2 font-ui text-[12px] font-semibold text-[#FF6666]">
+											Required for this item
+										</span>
+									)}
+								</DataRow>
+							</div>
+							<div className="flex-1 flex flex-col">
+								<DataRow label="Status">
+									<StatusBadge status={pallet.status} />
+								</DataRow>
+								<DataRow label="Current Location">
+									{pallet.location ? (
+										<LiveId type="location" id={location8(pallet.location)} />
+									) : (
+										'—'
+									)}
+								</DataRow>
+								<DataRow label="Received By">
+									{fmtUser(pallet.receivedBy, pallet.receivedAt)}
+								</DataRow>
+								<DataRow label="Put By">{fmtUser(pallet.putBy, pallet.putAt)}</DataRow>
+								<DataRow label="Last Pulled By">
+									{fmtUser(pallet.lastPulledBy, pallet.lastPulledAt)}
+								</DataRow>
 
-                {screenState === 'loaded' && (
-                  <RecordActivityPanel
-                    endpoint={`/api/pallets/${pallet.pid}/activity`}
-                    token={token!}
-                    recordLabel={`Pallet ${pallet.pid}`}
-                  />
-                )}
-              </div>
-            </div>
-          )}
+								{screenState === 'loaded' && (
+									<RecordActivityPanel
+										endpoint={`/api/pallets/${pallet.pid}/activity`}
+										token={token!}
+										recordLabel={`Pallet ${pallet.pid}`}
+									/>
+								)}
+							</div>
+						</div>
+					)}
 
-          <div className="flex gap-3 mt-4">
-            {screenState === 'edit' ? (
-              <>
-                <button type="button" onClick={cancelEdit} className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-medium border border-[#3A3A3A] text-white">
-                  Cancel
-                </button>
-                <button type="button" onClick={saveEdit} disabled={saving || !hasChanges} className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#CC0000] hover:bg-[#DD0000] text-white disabled:opacity-40">
-                  Save
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={goToLocation}
-                  disabled={!pallet.location}
-                  className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#003366] hover:bg-[#004488] text-white disabled:opacity-40 transition-colors"
-                >
-                  Go to Location ID
-                </button>
-                {isIM && (
-                  <button type="button" onClick={enterEditMode} className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold border border-[#3A3A3A] text-white hover:border-[#555] transition-colors">
-                    Edit
-                  </button>
-                )}
-              </>
-            )}
-          </div>
+					<div className="flex gap-3 mt-4">
+						{screenState === 'edit' ? (
+							<>
+								<button
+									type="button"
+									onClick={cancelEdit}
+									className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-medium border border-[#3A3A3A] text-white"
+								>
+									Cancel
+								</button>
+								<button
+									type="button"
+									onClick={saveEdit}
+									disabled={saving || !hasChanges}
+									className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#CC0000] hover:bg-[#DD0000] text-white disabled:opacity-40"
+								>
+									Save
+								</button>
+							</>
+						) : (
+							<>
+								<button
+									type="button"
+									onClick={goToLocation}
+									disabled={!pallet.location}
+									className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold bg-[#003366] hover:bg-[#004488] text-white disabled:opacity-40 transition-colors"
+								>
+									Go to Location ID
+								</button>
+								{isIM && (
+									<button
+										type="button"
+										onClick={enterEditMode}
+										className="h-[56px] px-6 rounded-[12px] font-ui text-[16px] font-semibold border border-[#3A3A3A] text-white hover:border-[#555] transition-colors"
+									>
+										Edit
+									</button>
+								)}
+							</>
+						)}
+					</div>
+				</div>
+			)}
 
-        </div>
-      )}
-
-      {/* Expiration Date within 3 months — direct-instruction confirm step, not an error.
-       *  No full backdrop, positioned in the screen's upper half — same reasoning as STG's
-       *  RejectHoldDialog: nothing here needs the on-screen keyboard, but keeping clear of
-       *  the bottom-right numpad/keyboard corner is this app's general modal convention. */}
-      {expirationConfirmPending && (
-        <div className="absolute inset-0 z-50 pointer-events-none">
-          <div className="absolute left-1/2 -translate-x-1/2 top-8 w-[480px] bg-[#0D0D0D] border border-[#2A2A2A] rounded-[20px] p-6 flex flex-col gap-4 shadow-[0_0_60px_20px_rgba(0,0,0,0.6)] pointer-events-auto">
-            <h3 className="font-ui text-[19px] font-semibold text-white">Expiration date is coming up soon</h3>
-            <p className="font-ui text-[14px] text-[#9A9A9A]">
-              This date is within 3 months. Continue saving it anyway?
-            </p>
-            <div className="flex gap-3 mt-1">
-              <button
-                type="button"
-                onClick={() => setExpirationConfirmPending(false)}
-                className="flex-1 h-[52px] rounded-[10px] border border-[#3A3A3A] font-ui text-[15px] text-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmNearExpirationAndSave}
-                disabled={saving}
-                className="flex-1 h-[52px] rounded-[10px] font-ui text-[15px] font-semibold bg-[#CC0000] hover:bg-[#DD0000] text-white disabled:opacity-40"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-    </div>
-  );
+			{/* Expiration Date within 3 months — direct-instruction confirm step, not an error.
+			 *  No full backdrop, positioned in the screen's upper half — same reasoning as STG's
+			 *  RejectHoldDialog: nothing here needs the on-screen keyboard, but keeping clear of
+			 *  the bottom-right numpad/keyboard corner is this app's general modal convention. */}
+			{expirationConfirmPending && (
+				<div className="absolute inset-0 z-50 pointer-events-none">
+					<div className="absolute left-1/2 -translate-x-1/2 top-8 w-[480px] bg-[#0D0D0D] border border-[#2A2A2A] rounded-[20px] p-6 flex flex-col gap-4 shadow-[0_0_60px_20px_rgba(0,0,0,0.6)] pointer-events-auto">
+						<h3 className="font-ui text-[19px] font-semibold text-white">
+							Expiration date is coming up soon
+						</h3>
+						<p className="font-ui text-[14px] text-[#9A9A9A]">
+							This date is within 3 months. Continue saving it anyway?
+						</p>
+						<div className="flex gap-3 mt-1">
+							<button
+								type="button"
+								onClick={() => setExpirationConfirmPending(false)}
+								className="flex-1 h-[52px] rounded-[10px] border border-[#3A3A3A] font-ui text-[15px] text-white"
+							>
+								Cancel
+							</button>
+							<button
+								type="button"
+								onClick={confirmNearExpirationAndSave}
+								disabled={saving}
+								className="flex-1 h-[52px] rounded-[10px] font-ui text-[15px] font-semibold bg-[#CC0000] hover:bg-[#DD0000] text-white disabled:opacity-40"
+							>
+								Confirm
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
 }

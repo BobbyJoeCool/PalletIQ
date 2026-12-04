@@ -1,0 +1,19 @@
+# Prettier also skips everything in .gitignore.
+
+# Generated code and lockfiles
+**/generated/
+**/package-lock.json
+api/prisma/migrations/
+
+# Manual test checklists: the .html SCREENS arrays are rewritten by
+# Documentation/gen_desktop_checklist.py, and the docs here are hand-formatted.
+Documentation/
+
+# Markdown stays hand-formatted (markdownlint governs it).
+*.md
+
+# Bug-report evidence images and other binary assets
+docs/issues/
+
+# Playwright login state, rewritten by every E2E run
+**/playwright/.auth/

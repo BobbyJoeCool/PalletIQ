@@ -3,16 +3,16 @@ import { fmtLocation } from '../../lib/fmt';
 import { useNavLockContext } from '../../context/NavLockContext';
 
 interface LiveIdProps {
-  id: string;
-  type: 'pallet' | 'location' | 'dpci' | 'upc';
-  className?: string;
+	id: string;
+	type: 'pallet' | 'location' | 'dpci' | 'upc';
+	className?: string;
 }
 
 const ROUTES: Record<LiveIdProps['type'], string> = {
-  pallet: '/pallet?id=',
-  location: '/location?id=',
-  dpci: '/item?dpci=',
-  upc: '/item?upc=',
+	pallet: '/pallet?id=',
+	location: '/location?id=',
+	dpci: '/item?dpci=',
+	upc: '/item?upc=',
 };
 
 /**
@@ -35,22 +35,22 @@ const ROUTES: Record<LiveIdProps['type'], string> = {
  * @param className - Optional extra Tailwind classes to override text size or color
  */
 export function LiveId({ id, type, className = '' }: LiveIdProps) {
-  const navigate = useNavigate();
-  const { locked } = useNavLockContext();
-  const route = `${ROUTES[type]}${encodeURIComponent(id)}`;
-  const label = type === 'location' ? fmtLocation(id) : id;
+	const navigate = useNavigate();
+	const { locked } = useNavLockContext();
+	const route = `${ROUTES[type]}${encodeURIComponent(id)}`;
+	const label = type === 'location' ? fmtLocation(id) : id;
 
-  if (locked) {
-    return <span className={`font-data text-white select-none ${className}`}>{label}</span>;
-  }
+	if (locked) {
+		return <span className={`font-data text-white select-none ${className}`}>{label}</span>;
+	}
 
-  return (
-    <button
-      type="button"
-      onClick={() => navigate(route)}
-      className={`font-data text-white underline decoration-dotted decoration-2 underline-offset-4 hover:text-[#CFCFCF] active:text-[#9A9A9A] transition-colors cursor-pointer select-none ${className}`}
-    >
-      {label}
-    </button>
-  );
+	return (
+		<button
+			type="button"
+			onClick={() => navigate(route)}
+			className={`font-data text-white underline decoration-dotted decoration-2 underline-offset-4 hover:text-[#CFCFCF] active:text-[#9A9A9A] transition-colors cursor-pointer select-none ${className}`}
+		>
+			{label}
+		</button>
+	);
 }

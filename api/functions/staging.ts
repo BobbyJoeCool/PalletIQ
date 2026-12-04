@@ -19,8 +19,8 @@ const STAGEABLE_SUMMARY_WHERE = { deleted: false, NOT: { storageCode: NOT_FOR_ST
 
 /** Throws 404 NOT_FOUND unless at least one (non-deleted) Location row exists for the given aisle. */
 async function requireAisleExists(aisle: number): Promise<void> {
-  const exists = await prisma.location.findFirst({ where: { aisle, deleted: false } });
-  if (!exists) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const exists = await prisma.location.findFirst({ where: { aisle, deleted: false } });
+	if (!exists) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 }
 
 // ── POST /api/staging/stage ────────────────────────────────────────────────────
@@ -41,77 +41,85 @@ async function requireAisleExists(aisle: number): Promise<void> {
  *   404 NOT_FOUND if the aisle has no location records
  */
 async function stageLocations(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
+	const auth = await requireAuth(req);
 
-  const body = await req.json() as {
-    aisle: number;
-    storageCode: string;
-    size: string;
-    zone?: number;
-    locationIds: string[];
-  };
+	const body = (await req.json()) as {
+		aisle: number;
+		storageCode: string;
+		size: string;
+		zone?: number;
+		locationIds: string[];
+	};
 
-  if (!body.aisle || !body.storageCode || !body.size || !Array.isArray(body.locationIds) || body.locationIds.length === 0) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	if (
+		!body.aisle ||
+		!body.storageCode ||
+		!body.size ||
+		!Array.isArray(body.locationIds) ||
+		body.locationIds.length === 0
+	) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  await requireAisleExists(body.aisle);
+	await requireAisleExists(body.aisle);
 
-  const parsed = body.locationIds.map(parseFullLocationBarcode);
-  if (parsed.some((p) => p === null)) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const parsed = body.locationIds.map(parseFullLocationBarcode);
+	if (parsed.some((p) => p === null)) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  // One log entry per successfully staged location (not one combined entry for the
-  // whole action) so its locationAisle/Bin/Level columns are queryable per-location —
-  // SAR's "Staged Longest" column needs to find, for each currently STAGED location,
-  // when it was staged; a single aisle-level entry with the location list buried in
-  // `details` can't answer that without re-parsing every STAGE log row's JSON.
-  const staged: string[] = [];
-  let last: { bin: number; level: number } | undefined;
-  for (const loc of parsed) {
-    const { aisle, bin, level } = loc!;
-    const wasStaged = await stageLocation(aisle, bin, level);
-    if (wasStaged) {
-      staged.push(formatLocationId(aisle, bin, level));
-      last = { bin, level };
-      await writeLog(stagedEvent({
-        userId: auth.zNumber,
-        locationAisle: aisle,
-        locationBin: bin,
-        locationLevel: level,
-        details: { storageCode: body.storageCode, size: body.size },
-      }));
-    }
-  }
+	// One log entry per successfully staged location (not one combined entry for the
+	// whole action) so its locationAisle/Bin/Level columns are queryable per-location —
+	// SAR's "Staged Longest" column needs to find, for each currently STAGED location,
+	// when it was staged; a single aisle-level entry with the location list buried in
+	// `details` can't answer that without re-parsing every STAGE log row's JSON.
+	const staged: string[] = [];
+	let last: { bin: number; level: number } | undefined;
+	for (const loc of parsed) {
+		const { aisle, bin, level } = loc!;
+		const wasStaged = await stageLocation(aisle, bin, level);
+		if (wasStaged) {
+			staged.push(formatLocationId(aisle, bin, level));
+			last = { bin, level };
+			await writeLog(
+				stagedEvent({
+					userId: auth.zNumber,
+					locationAisle: aisle,
+					locationBin: bin,
+					locationLevel: level,
+					details: { storageCode: body.storageCode, size: body.size },
+				})
+			);
+		}
+	}
 
-  const shortfall = body.locationIds.length - staged.length;
+	const shortfall = body.locationIds.length - staged.length;
 
-  // One combined summary entry for the overlay, separate from the per-location STAGE
-  // entries above (those stay untouched — reporting.ts's "Staged Longest" column needs
-  // them). Distinct actionType so it can't collide with that per-location STAGE query.
-  if (staged.length > 0) {
-    await writeLog({
-      userId: auth.zNumber,
-      actionType: 'STAGE_SUM',
-      locationAisle: body.aisle,
-      details: { storageCode: body.storageCode, size: body.size, count: staged.length },
-    });
-  }
+	// One combined summary entry for the overlay, separate from the per-location STAGE
+	// entries above (those stay untouched — reporting.ts's "Staged Longest" column needs
+	// them). Distinct actionType so it can't collide with that per-location STAGE query.
+	if (staged.length > 0) {
+		await writeLog({
+			userId: auth.zNumber,
+			actionType: 'STAGE_SUM',
+			locationAisle: body.aisle,
+			details: { storageCode: body.storageCode, size: body.size, count: staged.length },
+		});
+	}
 
-  const next = await findNextStagingLocation(body.aisle, {
-    storageCode: body.storageCode,
-    size: body.size,
-    zone: body.zone,
-    afterBin: last?.bin,
-    afterLevel: last?.level,
-  });
+	const next = await findNextStagingLocation(body.aisle, {
+		storageCode: body.storageCode,
+		size: body.size,
+		zone: body.zone,
+		afterBin: last?.bin,
+		afterLevel: last?.level,
+	});
 
-  return {
-    staged,
-    shortfall,
-    nextLocation: next ? formatLocationId(next.aisle, next.bin, next.level) : null,
-  };
+	return {
+		staged,
+		shortfall,
+		nextLocation: next ? formatLocationId(next.aisle, next.bin, next.level) : null,
+	};
 }
 
 // ── GET /api/staging/staged-types ──────────────────────────────────────────────
@@ -135,51 +143,62 @@ async function stageLocations(req: HttpRequest): Promise<unknown> {
  * @throws 400 INVALID_INPUT if `aisle` is missing/non-numeric
  */
 async function getStagedTypes(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const aisleParam = params.get('aisle');
-  if (!aisleParam) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  const aisle = parseInt(aisleParam, 10);
-  if (isNaN(aisle)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const params = new URL(req.url).searchParams;
+	const aisleParam = params.get('aisle');
+	if (!aisleParam) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const aisle = parseInt(aisleParam, 10);
+	if (isNaN(aisle)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const [stagedRows, emptyRows, storedRows] = await Promise.all([
-    prisma.location.groupBy({
-      by: ['storageCode', 'size'],
-      where: { aisle, status: 'STAGED', ...STAGEABLE_SUMMARY_WHERE },
-      _count: { _all: true },
-    }),
-    prisma.location.groupBy({
-      by: ['storageCode', 'size'],
-      where: { aisle, status: 'EMPTY', ...STAGEABLE_SUMMARY_WHERE },
-      _count: { _all: true },
-    }),
-    prisma.location.groupBy({
-      by: ['storageCode', 'size'],
-      where: { aisle, status: 'STORED', deleted: false },
-      _count: { _all: true },
-    }),
-  ]);
+	const [stagedRows, emptyRows, storedRows] = await Promise.all([
+		prisma.location.groupBy({
+			by: ['storageCode', 'size'],
+			where: { aisle, status: 'STAGED', ...STAGEABLE_SUMMARY_WHERE },
+			_count: { _all: true },
+		}),
+		prisma.location.groupBy({
+			by: ['storageCode', 'size'],
+			where: { aisle, status: 'EMPTY', ...STAGEABLE_SUMMARY_WHERE },
+			_count: { _all: true },
+		}),
+		prisma.location.groupBy({
+			by: ['storageCode', 'size'],
+			where: { aisle, status: 'STORED', deleted: false },
+			_count: { _all: true },
+		}),
+	]);
 
-  const stagedByType = new Map(stagedRows.map((r) => [`${r.storageCode}-${r.size}`, r._count._all]));
-  const emptyByType = new Map(emptyRows.map((r) => [`${r.storageCode}-${r.size}`, r._count._all]));
-  const typesPresent = new Map(
-    [...stagedRows, ...emptyRows, ...storedRows].map((r) => [`${r.storageCode}-${r.size}`, { storageCode: r.storageCode, size: r.size }]),
-  );
+	const stagedByType = new Map(
+		stagedRows.map((r) => [`${r.storageCode}-${r.size}`, r._count._all])
+	);
+	const emptyByType = new Map(emptyRows.map((r) => [`${r.storageCode}-${r.size}`, r._count._all]));
+	const typesPresent = new Map(
+		[...stagedRows, ...emptyRows, ...storedRows].map((r) => [
+			`${r.storageCode}-${r.size}`,
+			{ storageCode: r.storageCode, size: r.size },
+		])
+	);
 
-  return [...typesPresent.values()]
-    .map(({ storageCode, size }) => {
-      const key = `${storageCode}-${size}`;
-      const staged = stagedByType.get(key) ?? 0;
-      const empty = emptyByType.get(key) ?? 0;
-      return { storageCode, size, staged, empty, max: empty + staged };
-    })
-    .sort((a, b) => a.storageCode.localeCompare(b.storageCode) || a.size.localeCompare(b.size));
+	return [...typesPresent.values()]
+		.map(({ storageCode, size }) => {
+			const key = `${storageCode}-${size}`;
+			const staged = stagedByType.get(key) ?? 0;
+			const empty = emptyByType.get(key) ?? 0;
+			return { storageCode, size, staged, empty, max: empty + staged };
+		})
+		.sort((a, b) => a.storageCode.localeCompare(b.storageCode) || a.size.localeCompare(b.size));
 }
 
 // ── POST /api/staging/restage ──────────────────────────────────────────────────
 
-interface RestageTypeResult { storageCode: string; size: string; cleared: number; staged: number; shortfall: number }
+interface RestageTypeResult {
+	storageCode: string;
+	size: string;
+	cleared: number;
+	staged: number;
+	shortfall: number;
+}
 
 /**
  * Per-freight-type unstage/restage in one action, replacing the old all-or-nothing
@@ -197,76 +216,88 @@ interface RestageTypeResult { storageCode: string; size: string; cleared: number
  *   404 NOT_FOUND if the aisle has no location records
  */
 async function restageAisle(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
-  requireRole(auth, 'IM');
+	const auth = await requireAuth(req);
+	requireRole(auth, 'IM');
 
-  const body = await req.json() as {
-    aisle: number;
-    types: { storageCode: string; size: string; quantity: number }[];
-  };
-  if (!body.aisle || !Array.isArray(body.types) || body.types.some((t) => !t.storageCode || !t.size || t.quantity == null || t.quantity < 0)) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
+	const body = (await req.json()) as {
+		aisle: number;
+		types: { storageCode: string; size: string; quantity: number }[];
+	};
+	if (
+		!body.aisle ||
+		!Array.isArray(body.types) ||
+		body.types.some((t) => !t.storageCode || !t.size || t.quantity == null || t.quantity < 0)
+	) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
 
-  await requireAisleExists(body.aisle);
+	await requireAisleExists(body.aisle);
 
-  const results: RestageTypeResult[] = [];
+	const results: RestageTypeResult[] = [];
 
-  for (const type of body.types) {
-    // Logic Gate unstageAisleType (#211) — the bulk STAGED → EMPTY step.
-    const cleared = { count: await unstageAisleType({ aisle: body.aisle, storageCode: type.storageCode, size: type.size }) };
+	for (const type of body.types) {
+		// Logic Gate unstageAisleType (#211) — the bulk STAGED → EMPTY step.
+		const cleared = {
+			count: await unstageAisleType({
+				aisle: body.aisle,
+				storageCode: type.storageCode,
+				size: type.size,
+			}),
+		};
 
-    let staged = 0;
-    let cursor: { bin: number; level: number } | undefined;
+		let staged = 0;
+		let cursor: { bin: number; level: number } | undefined;
 
-    // Per-location STAGE entries here too (see stageLocations' comment above) — a
-    // restaged location's "staged since" moment is this restage, not whenever it was
-    // last staged before being cleared.
-    for (let i = 0; i < type.quantity; i++) {
-      const next = await findNextStagingLocation(body.aisle, {
-        storageCode: type.storageCode,
-        size: type.size,
-        afterBin: cursor?.bin,
-        afterLevel: cursor?.level,
-      });
-      if (!next) break;
-      cursor = { bin: next.bin, level: next.level };
-      // STAGE_LOCATION (Logic Gate — #149) — its own atomic conditional write denies
-      // (returns false) if the location somehow isn't EMPTY anymore by write time; skip
-      // this candidate rather than blindly trusting the search result the way the
-      // pre-Gate code did (a genuine correctness improvement, not just a refactor). The
-      // cursor still advances either way so the next search iteration doesn't retry it.
-      const wasStaged = await stageLocation(next.aisle, next.bin, next.level);
-      if (!wasStaged) continue;
-      staged++;
-      await writeLog(restagedEvent({
-        userId: auth.zNumber,
-        locationAisle: next.aisle,
-        locationBin: next.bin,
-        locationLevel: next.level,
-        details: { method: 'RESTAGE', storageCode: type.storageCode, size: type.size },
-      }));
-    }
+		// Per-location STAGE entries here too (see stageLocations' comment above) — a
+		// restaged location's "staged since" moment is this restage, not whenever it was
+		// last staged before being cleared.
+		for (let i = 0; i < type.quantity; i++) {
+			const next = await findNextStagingLocation(body.aisle, {
+				storageCode: type.storageCode,
+				size: type.size,
+				afterBin: cursor?.bin,
+				afterLevel: cursor?.level,
+			});
+			if (!next) break;
+			cursor = { bin: next.bin, level: next.level };
+			// STAGE_LOCATION (Logic Gate — #149) — its own atomic conditional write denies
+			// (returns false) if the location somehow isn't EMPTY anymore by write time; skip
+			// this candidate rather than blindly trusting the search result the way the
+			// pre-Gate code did (a genuine correctness improvement, not just a refactor). The
+			// cursor still advances either way so the next search iteration doesn't retry it.
+			const wasStaged = await stageLocation(next.aisle, next.bin, next.level);
+			if (!wasStaged) continue;
+			staged++;
+			await writeLog(
+				restagedEvent({
+					userId: auth.zNumber,
+					locationAisle: next.aisle,
+					locationBin: next.bin,
+					locationLevel: next.level,
+					details: { method: 'RESTAGE', storageCode: type.storageCode, size: type.size },
+				})
+			);
+		}
 
-    results.push({
-      storageCode: type.storageCode,
-      size: type.size,
-      cleared: cleared.count,
-      staged,
-      shortfall: type.quantity - staged,
-    });
-  }
+		results.push({
+			storageCode: type.storageCode,
+			size: type.size,
+			cleared: cleared.count,
+			staged,
+			shortfall: type.quantity - staged,
+		});
+	}
 
-  // One combined log entry for the whole action (not per-type clear/stage entries) —
-  // per Feature 1's spec, a single Apply tap is logged as one "restage" action.
-  await writeLog({
-    userId: auth.zNumber,
-    actionType: 'RESTAGE',
-    locationAisle: body.aisle,
-    details: { results },
-  });
+	// One combined log entry for the whole action (not per-type clear/stage entries) —
+	// per Feature 1's spec, a single Apply tap is logged as one "restage" action.
+	await writeLog({
+		userId: auth.zNumber,
+		actionType: 'RESTAGE',
+		locationAisle: body.aisle,
+		details: { results },
+	});
 
-  return { results };
+	return { results };
 }
 
 // ── GET /api/staging/next-location ─────────────────────────────────────────────
@@ -293,74 +324,74 @@ async function restageAisle(req: HttpRequest): Promise<unknown> {
  * @throws 400 INVALID_INPUT if any required query param is missing or non-numeric
  */
 async function getNextStagingLocation(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const aisleParam = params.get('aisle');
-  const storageCode = params.get('storageCode');
-  const size = params.get('size');
-  if (!aisleParam || !storageCode || !size) {
-    throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  }
-  const aisle = parseInt(aisleParam, 10);
-  if (isNaN(aisle)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const params = new URL(req.url).searchParams;
+	const aisleParam = params.get('aisle');
+	const storageCode = params.get('storageCode');
+	const size = params.get('size');
+	if (!aisleParam || !storageCode || !size) {
+		throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	}
+	const aisle = parseInt(aisleParam, 10);
+	if (isNaN(aisle)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const zoneParam = params.get('zone');
-  const zone = zoneParam ? parseInt(zoneParam, 10) : undefined;
-  if (zoneParam && isNaN(zone!)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const zoneParam = params.get('zone');
+	const zone = zoneParam ? parseInt(zoneParam, 10) : undefined;
+	if (zoneParam && isNaN(zone!)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-  const afterBinParam = params.get('afterBin');
-  const afterLevelParam = params.get('afterLevel');
-  let afterBin = afterBinParam ? parseInt(afterBinParam, 10) : undefined;
-  let afterLevel = afterLevelParam ? parseInt(afterLevelParam, 10) : undefined;
+	const afterBinParam = params.get('afterBin');
+	const afterLevelParam = params.get('afterLevel');
+	let afterBin = afterBinParam ? parseInt(afterBinParam, 10) : undefined;
+	let afterLevel = afterLevelParam ? parseInt(afterLevelParam, 10) : undefined;
 
-  const countParam = params.get('count');
-  const count = countParam ? Math.max(1, parseInt(countParam, 10) || 1) : 1;
+	const countParam = params.get('count');
+	const count = countParam ? Math.max(1, parseInt(countParam, 10) || 1) : 1;
 
-  const locations: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const next = await findNextStagingLocation(aisle, {
-      storageCode: storageCode.toUpperCase(),
-      size: size.toUpperCase(),
-      zone,
-      afterBin,
-      afterLevel,
-    });
-    if (!next) break;
-    locations.push(formatLocationId(next.aisle, next.bin, next.level));
-    afterBin = next.bin;
-    afterLevel = next.level;
-  }
+	const locations: string[] = [];
+	for (let i = 0; i < count; i++) {
+		const next = await findNextStagingLocation(aisle, {
+			storageCode: storageCode.toUpperCase(),
+			size: size.toUpperCase(),
+			zone,
+			afterBin,
+			afterLevel,
+		});
+		if (!next) break;
+		locations.push(formatLocationId(next.aisle, next.bin, next.level));
+		afterBin = next.bin;
+		afterLevel = next.level;
+	}
 
-  return { locations };
+	return { locations };
 }
 
 // ── Route registrations ───────────────────────────────────────────────────────
 
 app.http('stageLocations', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'staging/stage',
-  handler: withHandler(stageLocations),
+	methods: ['POST'],
+	authLevel: 'anonymous',
+	route: 'staging/stage',
+	handler: withHandler(stageLocations),
 });
 
 app.http('restageAisle', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'staging/restage',
-  handler: withHandler(restageAisle),
+	methods: ['POST'],
+	authLevel: 'anonymous',
+	route: 'staging/restage',
+	handler: withHandler(restageAisle),
 });
 
 app.http('getStagedTypes', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'staging/staged-types',
-  handler: withHandler(getStagedTypes),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'staging/staged-types',
+	handler: withHandler(getStagedTypes),
 });
 
 app.http('getNextStagingLocation', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'staging/next-location',
-  handler: withHandler(getNextStagingLocation),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'staging/next-location',
+	handler: withHandler(getNextStagingLocation),
 });

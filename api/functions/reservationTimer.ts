@@ -34,43 +34,46 @@ const TIMEOUT_MINUTES = 5;
  * Exported for the API test suite (#237), which calls it directly under a mocked clock
  * instead of waiting for the every-minute timer.
  */
-export async function clearExpiredReservations(_timer: Timer, ctx: InvocationContext): Promise<void> {
-  const cutoff = new Date(Date.now() - TIMEOUT_MINUTES * 60 * 1000);
+export async function clearExpiredReservations(
+	_timer: Timer,
+	ctx: InvocationContext
+): Promise<void> {
+	const cutoff = new Date(Date.now() - TIMEOUT_MINUTES * 60 * 1000);
 
-  const expired = await prisma.reservation.findMany({
-    where: { createdAt: { lt: cutoff } },
-  });
+	const expired = await prisma.reservation.findMany({
+		where: { createdAt: { lt: cutoff } },
+	});
 
-  if (expired.length === 0) return;
+	if (expired.length === 0) return;
 
-  ctx.log(`Clearing up to ${expired.length} expired reservation(s)`);
+	ctx.log(`Clearing up to ${expired.length} expired reservation(s)`);
 
-  // Clear each expired reservation individually so each gets its own log entry and its
-  // own claim attempt — one lost race (or one unrelated failure) doesn't abort the rest
-  // of the batch.
-  for (const res of expired) {
-    try {
-      // Logic Gate expireReservation (#211): claim (#93) + release the location in one
-      // transaction; null when confirm/unassign already claimed it.
-      const expired = await expireReservation(res.id);
-      if (!expired) continue;
+	// Clear each expired reservation individually so each gets its own log entry and its
+	// own claim attempt — one lost race (or one unrelated failure) doesn't abort the rest
+	// of the batch.
+	for (const res of expired) {
+		try {
+			// Logic Gate expireReservation (#211): claim (#93) + release the location in one
+			// transaction; null when confirm/unassign already claimed it.
+			const expired = await expireReservation(res.id);
+			if (!expired) continue;
 
-      await writeLog({
-        userId:        res.workerZ,
-        actionType:    'RES_TMOUT',
-        palletId:      res.palletId,
-        locationAisle: res.locationAisle,
-        locationBin:   res.locationBin,
-        locationLevel: res.locationLevel,
-        details:       { reservationId: res.id, expiredAfterMinutes: TIMEOUT_MINUTES },
-      });
-    } catch (err) {
-      ctx.error(`Failed to clear expired reservation ${res.id}:`, err);
-    }
-  }
+			await writeLog({
+				userId: res.workerZ,
+				actionType: 'RES_TMOUT',
+				palletId: res.palletId,
+				locationAisle: res.locationAisle,
+				locationBin: res.locationBin,
+				locationLevel: res.locationLevel,
+				details: { reservationId: res.id, expiredAfterMinutes: TIMEOUT_MINUTES },
+			});
+		} catch (err) {
+			ctx.error(`Failed to clear expired reservation ${res.id}:`, err);
+		}
+	}
 }
 
 app.timer('clearExpiredReservations', {
-  schedule: '0 * * * * *', // every minute
-  handler: clearExpiredReservations,
+	schedule: '0 * * * * *', // every minute
+	handler: clearExpiredReservations,
 });

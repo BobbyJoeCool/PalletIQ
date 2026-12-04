@@ -19,14 +19,14 @@ const REQUEST_SESSION_CHANNEL = 'palletiq:request-session';
 const SESSION_CHANNEL = 'palletiq:session';
 
 contextBridge.exposeInMainWorld('palletiqEmbed', {
-  /**
-   * Asks the desktop app for its current session.
-   *
-   * @returns whatever the host replied with — the floor app validates the shape itself
-   */
-  requestSession: (): Promise<unknown> =>
-    new Promise((resolve) => {
-      ipcRenderer.once(SESSION_CHANNEL, (_event, session: unknown) => resolve(session));
-      ipcRenderer.sendToHost(REQUEST_SESSION_CHANNEL);
-    }),
+	/**
+	 * Asks the desktop app for its current session.
+	 *
+	 * @returns whatever the host replied with — the floor app validates the shape itself
+	 */
+	requestSession: (): Promise<unknown> =>
+		new Promise((resolve) => {
+			ipcRenderer.once(SESSION_CHANNEL, (_event, session: unknown) => resolve(session));
+			ipcRenderer.sendToHost(REQUEST_SESSION_CHANNEL);
+		}),
 });

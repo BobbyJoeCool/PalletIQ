@@ -15,14 +15,14 @@
  * `colorForStorageCode`.
  */
 export const STORAGE_CODE_COLORS: Record<string, string> = {
-  CR: '#3987e5', // blue
-  FD: '#008300', // green
-  BK: '#d55181', // magenta
-  NR: '#c98500', // yellow
-  NF: '#199e70', // aqua
-  RF: '#d95926', // orange
-  RS: '#9085e9', // violet
-  BS: '#e66767', // red
+	CR: '#3987e5', // blue
+	FD: '#008300', // green
+	BK: '#d55181', // magenta
+	NR: '#c98500', // yellow
+	NF: '#199e70', // aqua
+	RF: '#d95926', // orange
+	RS: '#9085e9', // violet
+	BS: '#e66767', // red
 };
 
 /** Neutral fallback for any Storage Code not in the curated palette above. */

@@ -11,8 +11,8 @@ import { getIndividualSummary, getIndividualHourly, FUNCTION_ORDER } from '../li
  * endpoint in this app follows.
  */
 async function getIndividualReportSummary(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
-  return getIndividualSummary(auth.zNumber);
+	const auth = await requireAuth(req);
+	return getIndividualSummary(auth.zNumber);
 }
 
 /**
@@ -20,25 +20,25 @@ async function getIndividualReportSummary(req: HttpRequest): Promise<unknown> {
  * @throws 404 NOT_FOUND if functionCode isn't one of IRP's 9 known codes
  */
 async function getIndividualReportHourly(req: HttpRequest): Promise<unknown> {
-  const auth = await requireAuth(req);
-  const functionCode = (req.params.functionCode ?? '').toUpperCase();
-  if (!(FUNCTION_ORDER as readonly string[]).includes(functionCode)) {
-    throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-  }
-  const rows = await getIndividualHourly(auth.zNumber, functionCode);
-  return { functionCode, rows };
+	const auth = await requireAuth(req);
+	const functionCode = (req.params.functionCode ?? '').toUpperCase();
+	if (!(FUNCTION_ORDER as readonly string[]).includes(functionCode)) {
+		throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	}
+	const rows = await getIndividualHourly(auth.zNumber, functionCode);
+	return { functionCode, rows };
 }
 
 app.http('getIndividualReportSummary', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'reporting/individual',
-  handler: withHandler(getIndividualReportSummary),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'reporting/individual',
+	handler: withHandler(getIndividualReportSummary),
 });
 
 app.http('getIndividualReportHourly', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'reporting/individual/{functionCode}/hourly',
-  handler: withHandler(getIndividualReportHourly),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'reporting/individual/{functionCode}/hourly',
+	handler: withHandler(getIndividualReportHourly),
 });

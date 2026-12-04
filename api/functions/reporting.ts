@@ -17,54 +17,58 @@ import { requireAuth } from '../lib/permissions.js';
  *   sorts each of its two lists independently
  */
 async function getStagedAisleReport(req: HttpRequest): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const stagedLocations = await prisma.location.findMany({
-    where: { status: 'STAGED' },
-    select: { aisle: true, bin: true, level: true, storageCode: true, size: true },
-  });
-  if (stagedLocations.length === 0) return [];
+	const stagedLocations = await prisma.location.findMany({
+		where: { status: 'STAGED' },
+		select: { aisle: true, bin: true, level: true, storageCode: true, size: true },
+	});
+	if (stagedLocations.length === 0) return [];
 
-  const aisles = [...new Set(stagedLocations.map((l) => l.aisle))];
+	const aisles = [...new Set(stagedLocations.map((l) => l.aisle))];
 
-  const stageLogs = await prisma.activityLog.findMany({
-    where: { actionType: 'STAGE', locationAisle: { in: aisles } },
-    orderBy: { timestamp: 'desc' },
-    select: { locationAisle: true, locationBin: true, locationLevel: true, timestamp: true },
-  });
+	const stageLogs = await prisma.activityLog.findMany({
+		where: { actionType: 'STAGE', locationAisle: { in: aisles } },
+		orderBy: { timestamp: 'desc' },
+		select: { locationAisle: true, locationBin: true, locationLevel: true, timestamp: true },
+	});
 
-  // Most recent STAGE timestamp per exact location — first match wins since sorted desc.
-  const stagedSince = new Map<string, Date>();
-  for (const log of stageLogs) {
-    if (log.locationAisle == null || log.locationBin == null || log.locationLevel == null) continue;
-    const key = `${log.locationAisle}-${log.locationBin}-${log.locationLevel}`;
-    if (!stagedSince.has(key)) stagedSince.set(key, log.timestamp);
-  }
+	// Most recent STAGE timestamp per exact location — first match wins since sorted desc.
+	const stagedSince = new Map<string, Date>();
+	for (const log of stageLogs) {
+		if (log.locationAisle == null || log.locationBin == null || log.locationLevel == null) continue;
+		const key = `${log.locationAisle}-${log.locationBin}-${log.locationLevel}`;
+		if (!stagedSince.has(key)) stagedSince.set(key, log.timestamp);
+	}
 
-  const now = Date.now();
-  const byAisle = new Map<number, { count: number; oldestMs: number; freightTypes: Set<string> }>();
-  for (const loc of stagedLocations) {
-    const key = `${loc.aisle}-${loc.bin}-${loc.level}`;
-    const since = stagedSince.get(key);
-    const ageMs = since ? now - since.getTime() : 0;
-    const entry = byAisle.get(loc.aisle) ?? { count: 0, oldestMs: 0, freightTypes: new Set<string>() };
-    entry.count++;
-    entry.oldestMs = Math.max(entry.oldestMs, ageMs);
-    entry.freightTypes.add(`${loc.storageCode}-${loc.size}`);
-    byAisle.set(loc.aisle, entry);
-  }
+	const now = Date.now();
+	const byAisle = new Map<number, { count: number; oldestMs: number; freightTypes: Set<string> }>();
+	for (const loc of stagedLocations) {
+		const key = `${loc.aisle}-${loc.bin}-${loc.level}`;
+		const since = stagedSince.get(key);
+		const ageMs = since ? now - since.getTime() : 0;
+		const entry = byAisle.get(loc.aisle) ?? {
+			count: 0,
+			oldestMs: 0,
+			freightTypes: new Set<string>(),
+		};
+		entry.count++;
+		entry.oldestMs = Math.max(entry.oldestMs, ageMs);
+		entry.freightTypes.add(`${loc.storageCode}-${loc.size}`);
+		byAisle.set(loc.aisle, entry);
+	}
 
-  return [...byAisle.entries()].map(([aisle, { count, oldestMs, freightTypes }]) => ({
-    aisle,
-    stagedCount: count,
-    oldestStagedAge: Math.floor(oldestMs / 1000),
-    freightTypes: [...freightTypes].sort(),
-  }));
+	return [...byAisle.entries()].map(([aisle, { count, oldestMs, freightTypes }]) => ({
+		aisle,
+		stagedCount: count,
+		oldestStagedAge: Math.floor(oldestMs / 1000),
+		freightTypes: [...freightTypes].sort(),
+	}));
 }
 
 app.http('getStagedAisleReport', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'reporting/staged-aisle',
-  handler: withHandler(getStagedAisleReport),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'reporting/staged-aisle',
+	handler: withHandler(getStagedAisleReport),
 });

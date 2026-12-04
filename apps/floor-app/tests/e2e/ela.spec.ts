@@ -34,117 +34,186 @@ const EMPTY_AISLE_END = '999';
  *   to STAGED, so `E(S)` and `(S)` cannot be produced against a real dataset.
  */
 test.describe('ELA — Empty Locations by Aisle', () => {
-  test.use({ storageState: 'playwright/.auth/worker.json' });
+	test.use({ storageState: 'playwright/.auth/worker.json' });
 
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/empty/aisle');
-  });
+	test.beforeEach(async ({ page }) => {
+		await page.goto('/empty/aisle');
+	});
 
-  test('shows an idle prompt until Storage Code is filled; Size alone is never required', async ({ page }) => {
-    // Stale since v1.6.4 (Storage-Code-only browsing) — Size has not been required for a
-    // real query to run in a long time; this test previously asserted the pre-v1.6.4
-    // behavior verbatim (fixed as part of GitHub #156's investigation).
-    await expect(page.getByText('Enter a Storage Code to see available locations (add a Size to narrow further)')).toBeVisible();
+	test('shows an idle prompt until Storage Code is filled; Size alone is never required', async ({
+		page,
+	}) => {
+		// Stale since v1.6.4 (Storage-Code-only browsing) — Size has not been required for a
+		// real query to run in a long time; this test previously asserted the pre-v1.6.4
+		// behavior verbatim (fixed as part of GitHub #156's investigation).
+		await expect(
+			page.getByText(
+				'Enter a Storage Code to see available locations (add a Size to narrow further)'
+			)
+		).toBeVisible();
 
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first().click();
-    await hardwareScan(page, LIVE_STORAGE);
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+			.getByRole('button')
+			.first()
+			.click();
+		await hardwareScan(page, LIVE_STORAGE);
 
-    // Storage Code alone is enough — the idle prompt clears and the "Displaying" banner
-    // for it appears without a Size ever being entered.
-    await expect(page.getByText('Enter a Storage Code to see available locations (add a Size to narrow further)')).not.toBeVisible();
-    await expect(page.getByText(`Displaying ${LIVE_STORAGE}:`)).toBeVisible();
-  });
+		// Storage Code alone is enough — the idle prompt clears and the "Displaying" banner
+		// for it appears without a Size ever being entered.
+		await expect(
+			page.getByText(
+				'Enter a Storage Code to see available locations (add a Size to narrow further)'
+			)
+		).not.toBeVisible();
+		await expect(page.getByText(`Displaying ${LIVE_STORAGE}:`)).toBeVisible();
+	});
 
-  test('an aisle range with no matching data shows the no-results message', async ({ page }) => {
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first().click();
-    await hardwareScan(page, LIVE_STORAGE);
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Start Aisle' }).getByRole('button').click();
-    await tapKeys(page, EMPTY_AISLE_START);
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'End Aisle' }).getByRole('button').click();
-    await tapKeys(page, EMPTY_AISLE_END);
+	test('an aisle range with no matching data shows the no-results message', async ({ page }) => {
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+			.getByRole('button')
+			.first()
+			.click();
+		await hardwareScan(page, LIVE_STORAGE);
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Start Aisle' })
+			.getByRole('button')
+			.click();
+		await tapKeys(page, EMPTY_AISLE_START);
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'End Aisle' })
+			.getByRole('button')
+			.click();
+		await tapKeys(page, EMPTY_AISLE_END);
 
-    await expect(page.getByText(`No empty or staged locations found for ${LIVE_STORAGE}`)).toBeVisible();
-  });
+		await expect(
+			page.getByText(`No empty or staged locations found for ${LIVE_STORAGE}`)
+		).toBeVisible();
+	});
 
-  test('a valid Storage Code + Size loads a results table with an aisle row', async ({ page }) => {
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first().click();
-    await hardwareScan(page, LIVE_STORAGE);
-    await pickCode(page, 'Size', LIVE_SIZE);
+	test('a valid Storage Code + Size loads a results table with an aisle row', async ({ page }) => {
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+			.getByRole('button')
+			.first()
+			.click();
+		await hardwareScan(page, LIVE_STORAGE);
+		await pickCode(page, 'Size', LIVE_SIZE);
 
-    // Size column header — scoped to the results table (not the Size field's own button,
-    // which also now shows "L" once picked — see issue #80's dropdown-helper field).
-    await expect(page.locator('div.flex-1.overflow-hidden').getByText(LIVE_SIZE, { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) })).toBeVisible();
-  });
+		// Size column header — scoped to the results table (not the Size field's own button,
+		// which also now shows "L" once picked — see issue #80's dropdown-helper field).
+		await expect(
+			page.locator('div.flex-1.overflow-hidden').getByText(LIVE_SIZE, { exact: true }).first()
+		).toBeVisible();
+		await expect(
+			page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) })
+		).toBeVisible();
+	});
 
-  test('selecting a row activates navigation buttons; tapping it again deselects', async ({ page }) => {
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first().click();
-    await hardwareScan(page, LIVE_STORAGE);
-    await pickCode(page, 'Size', LIVE_SIZE);
+	test('selecting a row activates navigation buttons; tapping it again deselects', async ({
+		page,
+	}) => {
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+			.getByRole('button')
+			.first()
+			.click();
+		await hardwareScan(page, LIVE_STORAGE);
+		await pickCode(page, 'Size', LIVE_SIZE);
 
-    const viewZoneMap = page.getByRole('button', { name: 'View Zone Map' });
-    const stageAisle = page.getByRole('button', { name: 'Stage Aisle' });
-    await expect(viewZoneMap).toBeDisabled();
-    await expect(stageAisle).toBeDisabled();
+		const viewZoneMap = page.getByRole('button', { name: 'View Zone Map' });
+		const stageAisle = page.getByRole('button', { name: 'Stage Aisle' });
+		await expect(viewZoneMap).toBeDisabled();
+		await expect(stageAisle).toBeDisabled();
 
-    const row = page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) });
-    await row.click();
-    await expect(viewZoneMap).toBeEnabled();
-    await expect(stageAisle).toBeEnabled();
+		const row = page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) });
+		await row.click();
+		await expect(viewZoneMap).toBeEnabled();
+		await expect(stageAisle).toBeEnabled();
 
-    await row.click(); // deselect
-    await expect(viewZoneMap).toBeDisabled();
-    await expect(stageAisle).toBeDisabled();
-  });
+		await row.click(); // deselect
+		await expect(viewZoneMap).toBeDisabled();
+		await expect(stageAisle).toBeDisabled();
+	});
 
-  test('changing a filter clears the current selection', async ({ page }) => {
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first().click();
-    await hardwareScan(page, LIVE_STORAGE);
-    await pickCode(page, 'Size', LIVE_SIZE);
+	test('changing a filter clears the current selection', async ({ page }) => {
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+			.getByRole('button')
+			.first()
+			.click();
+		await hardwareScan(page, LIVE_STORAGE);
+		await pickCode(page, 'Size', LIVE_SIZE);
 
-    const row = page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) });
-    await row.click();
-    await expect(page.getByRole('button', { name: 'View Zone Map' })).toBeEnabled();
+		const row = page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) });
+		await row.click();
+		await expect(page.getByRole('button', { name: 'View Zone Map' })).toBeEnabled();
 
-    // Re-picking the same Size still fires ELA's onChange (which unconditionally clears the
-    // current selection) — the dropdown-helper popup has no blank/reset option to route
-    // through first, unlike the old native <select>, but the app doesn't need one to prove
-    // "changing" (re-committing) the filter clears the selection.
-    await pickCode(page, 'Size', LIVE_SIZE);
-    await expect(page.getByRole('button', { name: 'View Zone Map' })).toBeDisabled();
-  });
+		// Re-picking the same Size still fires ELA's onChange (which unconditionally clears the
+		// current selection) — the dropdown-helper popup has no blank/reset option to route
+		// through first, unlike the old native <select>, but the app doesn't need one to prove
+		// "changing" (re-committing) the filter clears the selection.
+		await pickCode(page, 'Size', LIVE_SIZE);
+		await expect(page.getByRole('button', { name: 'View Zone Map' })).toBeDisabled();
+	});
 
-  test('"View Zone Map" navigates to ELZ pre-populated with aisle and storage code', async ({ page }) => {
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first().click();
-    await hardwareScan(page, LIVE_STORAGE);
-    await pickCode(page, 'Size', LIVE_SIZE);
+	test('"View Zone Map" navigates to ELZ pre-populated with aisle and storage code', async ({
+		page,
+	}) => {
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+			.getByRole('button')
+			.first()
+			.click();
+		await hardwareScan(page, LIVE_STORAGE);
+		await pickCode(page, 'Size', LIVE_SIZE);
 
-    await page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) }).click();
-    await page.getByRole('button', { name: 'View Zone Map' }).click();
+		await page
+			.getByRole('button')
+			.filter({ hasText: new RegExp(`^${LIVE_AISLE}`) })
+			.click();
+		await page.getByRole('button', { name: 'View Zone Map' }).click();
 
-    await expect(page).toHaveURL('/empty/zone');
-    // Scoped to ELZ's own Aisle field width (w-[160px], see ELZPage.tsx) rather than the
-    // bare `hasText: 'Aisle'` used elsewhere — that alone is ambiguous for a brief moment
-    // right after this SPA navigation, since ELA's own "Start Aisle"/"End Aisle" fields
-    // (w-[110px], both literally containing "Aisle" in their label) can still be in the DOM
-    // for a tick before React finishes swapping in ELZ's tree, and `toHaveText`'s strict
-    // mode hard-fails on that transient double-match instead of retrying past it (GitHub #156).
-    await expect(page.locator('div.flex.flex-col.gap-1.w-\\[160px\\]', { hasText: 'Aisle' }).getByRole('button')).toHaveText(LIVE_AISLE);
-    await expect(page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first()).toHaveText(LIVE_STORAGE);
-  });
+		await expect(page).toHaveURL('/empty/zone');
+		// Scoped to ELZ's own Aisle field width (w-[160px], see ELZPage.tsx) rather than the
+		// bare `hasText: 'Aisle'` used elsewhere — that alone is ambiguous for a brief moment
+		// right after this SPA navigation, since ELA's own "Start Aisle"/"End Aisle" fields
+		// (w-[110px], both literally containing "Aisle" in their label) can still be in the DOM
+		// for a tick before React finishes swapping in ELZ's tree, and `toHaveText`'s strict
+		// mode hard-fails on that transient double-match instead of retrying past it (GitHub #156).
+		await expect(
+			page
+				.locator('div.flex.flex-col.gap-1.w-\\[160px\\]', { hasText: 'Aisle' })
+				.getByRole('button')
+		).toHaveText(LIVE_AISLE);
+		await expect(
+			page
+				.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+				.getByRole('button')
+				.first()
+		).toHaveText(LIVE_STORAGE);
+	});
 
-  test('"Stage Aisle" navigates to the (not yet built) STG screen', async ({ page }) => {
-    await page.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' }).getByRole('button').first().click();
-    await hardwareScan(page, LIVE_STORAGE);
-    await pickCode(page, 'Size', LIVE_SIZE);
+	test('"Stage Aisle" navigates to the (not yet built) STG screen', async ({ page }) => {
+		await page
+			.locator('div.flex.flex-col.gap-1', { hasText: 'Storage Code' })
+			.getByRole('button')
+			.first()
+			.click();
+		await hardwareScan(page, LIVE_STORAGE);
+		await pickCode(page, 'Size', LIVE_SIZE);
 
-    await page.getByRole('button').filter({ hasText: new RegExp(`^${LIVE_AISLE}`) }).click();
-    await page.getByRole('button', { name: 'Stage Aisle' }).click();
+		await page
+			.getByRole('button')
+			.filter({ hasText: new RegExp(`^${LIVE_AISLE}`) })
+			.click();
+		await page.getByRole('button', { name: 'Stage Aisle' }).click();
 
-    await expect(page).toHaveURL('/stage');
-    // STG no longer renders its own jump code as standalone page text (the header shows
-    // "Stage Aisle" as the full screen title instead) — "Master Control" is STG's own
-    // distinctive, still-current heading (GitHub #156, stale since whenever that changed).
-    await expect(page.getByText('Master Control', { exact: true })).toBeVisible();
-  });
+		await expect(page).toHaveURL('/stage');
+		// STG no longer renders its own jump code as standalone page text (the header shows
+		// "Stage Aisle" as the full screen title instead) — "Master Control" is STG's own
+		// distinctive, still-current heading (GitHub #156, stale since whenever that changed).
+		await expect(page.getByText('Master Control', { exact: true })).toBeVisible();
+	});
 });

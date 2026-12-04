@@ -13,11 +13,11 @@ import { contextBridge } from 'electron';
 /** Must match FLOOR_APP_URL_ARG in main.ts, which passes the URL as a process argument. */
 const FLOOR_APP_URL_ARG = '--palletiq-floor-app-url=';
 const floorAppUrl =
-  process.argv.find((arg) => arg.startsWith(FLOOR_APP_URL_ARG))?.slice(FLOOR_APP_URL_ARG.length) ??
-  '';
+	process.argv.find((arg) => arg.startsWith(FLOOR_APP_URL_ARG))?.slice(FLOOR_APP_URL_ARG.length) ??
+	'';
 
 contextBridge.exposeInMainWorld('palletiqDesktop', {
-  platform: process.platform,
-  electronVersion: process.versions.electron,
-  floorAppUrl,
+	platform: process.platform,
+	electronVersion: process.versions.electron,
+	floorAppUrl,
 });

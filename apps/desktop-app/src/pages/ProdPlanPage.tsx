@@ -12,21 +12,21 @@ import { useAuth } from '../context/authContext';
  * rates (global, with dated history). ICQA is excluded unless they hold one of those roles.
  */
 export function ProdPlanPage() {
-  const { user } = useAuth();
-  const role = (user?.role ?? 'WORKER') as Role;
+	const { user } = useAuth();
+	const role = (user?.role ?? 'WORKER') as Role;
 
-  if (!hasMinRole(role, 'LEAD')) {
-    return (
-      <ErrorBanner message="Prod Goal / Ramping / Daily Plan is limited to LWW, OM and System Admin." />
-    );
-  }
+	if (!hasMinRole(role, 'LEAD')) {
+		return (
+			<ErrorBanner message="Prod Goal / Ramping / Daily Plan is limited to LWW, OM and System Admin." />
+		);
+	}
 
-  return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
-      <h1 className="text-2xl font-semibold">Prod Goal / Ramping / Daily Plan</h1>
-      <DailyPlanSection />
-      <RampingSection />
-      <ProdGoalSection canEdit={hasMinRole(role, 'MANAGER')} />
-    </div>
-  );
+	return (
+		<div className="mx-auto flex max-w-6xl flex-col gap-5">
+			<h1 className="text-2xl font-semibold">Prod Goal / Ramping / Daily Plan</h1>
+			<DailyPlanSection />
+			<RampingSection />
+			<ProdGoalSection canEdit={hasMinRole(role, 'MANAGER')} />
+		</div>
+	);
 }

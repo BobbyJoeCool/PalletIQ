@@ -2,10 +2,10 @@ import prisma from './prisma.js';
 import { whereAcceptsPut } from './locationPolicy.js';
 
 export interface StagingCandidate {
-  aisle: number;
-  bin: number;
-  level: number;
-  zone: number;
+	aisle: number;
+	bin: number;
+	level: number;
+	zone: number;
 }
 
 /**
@@ -45,32 +45,38 @@ export interface StagingCandidate {
  * Returns null if no eligible location exists.
  */
 export async function findNextStagingLocation(
-  aisle: number,
-  opts: { storageCode?: string; size?: string; zone?: number; afterBin?: number; afterLevel?: number },
+	aisle: number,
+	opts: {
+		storageCode?: string;
+		size?: string;
+		zone?: number;
+		afterBin?: number;
+		afterLevel?: number;
+	}
 ): Promise<StagingCandidate | null> {
-  const location = await prisma.location.findFirst({
-    where: {
-      aisle,
-      status: 'EMPTY',
-      ...whereAcceptsPut(),
-      ...(opts.storageCode && { storageCode: opts.storageCode }),
-      ...(opts.size        && { size:        opts.size }),
-      ...(opts.zone != null && { zone: { gte: opts.zone } }),
-      ...(opts.afterBin != null && {
-        AND: [
-          {
-            OR: [
-              { bin: { lt: opts.afterBin } },
-              { bin: opts.afterBin, level: { gt: opts.afterLevel ?? 0 } },
-            ],
-          },
-        ],
-      }),
-    },
-    orderBy: [{ zone: 'asc' }, { bin: 'desc' }, { level: 'asc' }],
-  });
+	const location = await prisma.location.findFirst({
+		where: {
+			aisle,
+			status: 'EMPTY',
+			...whereAcceptsPut(),
+			...(opts.storageCode && { storageCode: opts.storageCode }),
+			...(opts.size && { size: opts.size }),
+			...(opts.zone != null && { zone: { gte: opts.zone } }),
+			...(opts.afterBin != null && {
+				AND: [
+					{
+						OR: [
+							{ bin: { lt: opts.afterBin } },
+							{ bin: opts.afterBin, level: { gt: opts.afterLevel ?? 0 } },
+						],
+					},
+				],
+			}),
+		},
+		orderBy: [{ zone: 'asc' }, { bin: 'desc' }, { level: 'asc' }],
+	});
 
-  return location
-    ? { aisle: location.aisle, bin: location.bin, level: location.level, zone: location.zone }
-    : null;
+	return location
+		? { aisle: location.aisle, bin: location.bin, level: location.level, zone: location.zone }
+		: null;
 }

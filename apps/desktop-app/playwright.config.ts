@@ -1,5 +1,11 @@
 import { defineConfig } from '@playwright/test';
-import { E2E_API_URL, E2E_FLOOR_APP_URL, e2eWebServers, testApiServer, testFloorAppServer } from '../e2e-test-env';
+import {
+	E2E_API_URL,
+	E2E_FLOOR_APP_URL,
+	e2eWebServers,
+	testApiServer,
+	testFloorAppServer,
+} from '../e2e-test-env';
 
 // The specs' helpers and the launched Electron app (which inherits this process's
 // environment) read these; an explicit value set by the caller still wins.
@@ -16,13 +22,13 @@ process.env.PALLETIQ_FLOOR_APP_URL ??= E2E_FLOOR_APP_URL;
  * would repeat a write.
  */
 export default defineConfig({
-  testDir: './tests/e2e',
-  globalSetup: './tests/e2e/global-setup.ts',
-  webServer: e2eWebServers([testApiServer, testFloorAppServer]),
-  fullyParallel: false,
-  workers: 1,
-  retries: 0,
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
-  reporter: [['list'], ['html', { open: 'never' }]],
+	testDir: './tests/e2e',
+	globalSetup: './tests/e2e/global-setup.ts',
+	webServer: e2eWebServers([testApiServer, testFloorAppServer]),
+	fullyParallel: false,
+	workers: 1,
+	retries: 0,
+	timeout: 60_000,
+	expect: { timeout: 10_000 },
+	reporter: [['list'], ['html', { open: 'never' }]],
 });

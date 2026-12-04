@@ -13,14 +13,17 @@ export type IrpFunctionCode = 'CA' | 'CF' | 'FP' | 'RP' | 'HP' | 'GPM' | 'CON';
  * Which ActivityLog rows feed each IRP function: rows carrying the function code, written
  * with this actionType by the constructor named. IRP queries by `functionCode`.
  */
-export const IRP_FUNCTION_SOURCES: Record<IrpFunctionCode, { actionType: string; writtenBy: string }> = {
-  CA:  { actionType: 'PULL',     writtenBy: 'pulled' },
-  CF:  { actionType: 'PULL',     writtenBy: 'pulled' },
-  FP:  { actionType: 'PULL',     writtenBy: 'pulled' },
-  RP:  { actionType: 'PUT',      writtenBy: 'putCompleted (SDP)' },
-  HP:  { actionType: 'PUT',      writtenBy: 'putCompleted (MNP)' },
-  GPM: { actionType: 'STAGE',    writtenBy: 'staged' },
-  CON: { actionType: 'CONSOLID', writtenBy: 'consolidated' },
+export const IRP_FUNCTION_SOURCES: Record<
+	IrpFunctionCode,
+	{ actionType: string; writtenBy: string }
+> = {
+	CA: { actionType: 'PULL', writtenBy: 'pulled' },
+	CF: { actionType: 'PULL', writtenBy: 'pulled' },
+	FP: { actionType: 'PULL', writtenBy: 'pulled' },
+	RP: { actionType: 'PUT', writtenBy: 'putCompleted (SDP)' },
+	HP: { actionType: 'PUT', writtenBy: 'putCompleted (MNP)' },
+	GPM: { actionType: 'STAGE', writtenBy: 'staged' },
+	CON: { actionType: 'CONSOLID', writtenBy: 'consolidated' },
 };
 
 export const IRP_FUNCTION_CODES = Object.keys(IRP_FUNCTION_SOURCES) as IrpFunctionCode[];
@@ -33,17 +36,17 @@ type EventBase = Omit<LogEntry, 'actionType' | 'functionCode'>;
  * Hand Put → `HP`.
  */
 export function putCompleted(method: 'SDP' | 'MNP', base: EventBase): LogEntry {
-  return { ...base, actionType: 'PUT', functionCode: method === 'SDP' ? 'RP' : 'HP' };
+	return { ...base, actionType: 'PUT', functionCode: method === 'SDP' ? 'RP' : 'HP' };
 }
 
 /** A pallet was consolidated into an occupant (MNP) → `CON`. */
 export function consolidated(base: EventBase): LogEntry {
-  return { ...base, actionType: 'CONSOLID', functionCode: 'CON' };
+	return { ...base, actionType: 'CONSOLID', functionCode: 'CON' };
 }
 
 /** A GPM staged one location (STG Stage) → `GPM`. */
 export function staged(base: EventBase): LogEntry {
-  return { ...base, actionType: 'STAGE', functionCode: 'GPM' };
+	return { ...base, actionType: 'STAGE', functionCode: 'GPM' };
 }
 
 /**
@@ -53,11 +56,11 @@ export function staged(base: EventBase): LogEntry {
  * (DevNotes/DesignPrompts/IRP.md; confirmed by direct instruction 2026-11-15).
  */
 export function restaged(base: EventBase): LogEntry {
-  return { ...base, actionType: 'STAGE' };
+	return { ...base, actionType: 'STAGE' };
 }
 
 /** A container was pulled (PIP verify) → its pull function's code (CA/CF/FP; BK passes
  *  through for completeness though nothing produces a real BK pull today). */
 export function pulled(pullFunction: string, base: EventBase): LogEntry {
-  return { ...base, actionType: 'PULL', functionCode: pullFunction };
+	return { ...base, actionType: 'PULL', functionCode: pullFunction };
 }

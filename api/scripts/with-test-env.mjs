@@ -13,23 +13,23 @@ import { readTestEnv } from './testEnv.mjs';
 
 const [script, ...args] = process.argv.slice(2);
 if (!script) {
-  console.error('Usage: node scripts/with-test-env.mjs <script> [args...]');
-  process.exit(2);
+	console.error('Usage: node scripts/with-test-env.mjs <script> [args...]');
+	process.exit(2);
 }
 
 let env;
 try {
-  env = readTestEnv();
+	env = readTestEnv();
 } catch (err) {
-  console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
+	console.error(err instanceof Error ? err.message : err);
+	process.exit(1);
 }
 
 const child = spawn(process.execPath, [script, ...args], { env, stdio: 'inherit' });
 
 // Pass Ctrl+C / a test runner's shutdown on to the child rather than orphaning it.
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => child.kill(signal));
+	process.on(signal, () => child.kill(signal));
 }
 
 // A child ended by a signal has no exit code; report that as a failure.

@@ -6,11 +6,11 @@ import { ICQA_DEPARTMENT_ID } from '@shared/roles';
  * those positions — LWW and OM — are a display-only relabel applied here.
  */
 const ROLE_LABELS: Record<string, string> = {
-  ADMIN: 'System Admin',
-  MANAGER: 'OM',
-  LEAD: 'LWW',
-  IM: 'IM',
-  WORKER: 'Team Member',
+	ADMIN: 'System Admin',
+	MANAGER: 'OM',
+	LEAD: 'LWW',
+	IM: 'IM',
+	WORKER: 'Team Member',
 };
 
 /**
@@ -18,7 +18,7 @@ const ROLE_LABELS: Record<string, string> = {
  * @returns the label the desktop app shows for it (the raw value if unrecognised)
  */
 export function roleLabel(role: string): string {
-  return ROLE_LABELS[role] ?? role;
+	return ROLE_LABELS[role] ?? role;
 }
 
 /**
@@ -26,5 +26,5 @@ export function roleLabel(role: string): string {
  * @returns true if that department is ICQA, which carries elevated access as a department
  */
 export function isIcqaDepartment(departmentId: string): boolean {
-  return departmentId === ICQA_DEPARTMENT_ID;
+	return departmentId === ICQA_DEPARTMENT_ID;
 }

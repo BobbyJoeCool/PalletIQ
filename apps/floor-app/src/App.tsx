@@ -45,8 +45,8 @@ import { WLHPage } from './pages/WLHPage';
  * Renders the nested route content via Outlet when authenticated.
  */
 function ProtectedRoute() {
-  const { token } = useAuth();
-  return token ? <Outlet /> : <Navigate to="/login" replace />;
+	const { token } = useAuth();
+	return token ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
 /**
@@ -57,13 +57,13 @@ function ProtectedRoute() {
  * Unbuilt screens render PlaceholderPage with their jump code displayed.
  */
 export default function App() {
-  return (
-    <Routes>
-      {/* Unauthenticated flows — no app shell */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/pin"   element={<PinPage />} />
+	return (
+		<Routes>
+			{/* Unauthenticated flows — no app shell */}
+			<Route path="/login" element={<LoginPage />} />
+			<Route path="/pin" element={<PinPage />} />
 
-      {/* All authenticated function screens share the app shell. Every per-screen
+			{/* All authenticated function screens share the app shell. Every per-screen
           persistence Provider (App-Wide screen-persistence item, v1.7.0 — StagingProvider/
           PIIProvider/ISIProvider/LIIProvider were the original 4; PIPProvider/SDPProvider/
           MNPProvider/IIDProvider/PARProvider/WLHProvider/SARProvider/ELAProvider/
@@ -72,42 +72,70 @@ export default function App() {
           result survives navigating away and back, and is naturally cleared on logout when
           ProtectedRoute unmounts this whole subtree. Nesting order doesn't matter — none of
           these providers depend on each other. */}
-      <Route element={<ProtectedRoute />}>
-        <Route element={
-          <StagingProvider><PIIProvider><ISIProvider><LIIProvider>
-            <PIPProvider><SDPProvider><MNPProvider><IIDProvider><PARProvider>
-              <WLHProvider><SARProvider><ELAProvider><ELZProvider><CIIProvider><PRQProvider><ReasonCodeSessionProvider>
-                <AppShell />
-              </ReasonCodeSessionProvider></PRQProvider></CIIProvider></ELZProvider></ELAProvider></SARProvider></WLHProvider>
-            </PARProvider></IIDProvider></MNPProvider></SDPProvider></PIPProvider>
-          </LIIProvider></ISIProvider></PIIProvider></StagingProvider>
-        }>
-          <Route path="/"                        element={<HomePage />} />
-          {/* Phase 6 screens */}
-          <Route path="/pull"                    element={<PIPPage />} />
-          <Route path="/put/directed"            element={<SDPPage />} />
-          <Route path="/put/manual"              element={<MNPPage />} />
-          <Route path="/pallet"                  element={<PIIPage />} />
-          <Route path="/item"                    element={<IIDPage />} />
-          <Route path="/pallet/reinstate"        element={<PARPage />} />
-          <Route path="/location"                element={<LIIPage />} />
-          <Route path="/hold"                    element={<WLHPage />} />
-          <Route path="/staged-aisle"            element={<SARPage />} />
-          <Route path="/storage-inquiry"         element={<ISIPage />} />
-          <Route path="/empty/aisle"             element={<ELAPage />} />
-          <Route path="/empty/zone"              element={<ELZPage />} />
-          <Route path="/stage"                   element={<STGPage />} />
-          <Route path="/reporting/individual"    element={<IRPPage />} />
-          <Route path="/reporting/individual/:functionCode" element={<IRPHourlyPage />} />
-          <Route path="/reporting/pull-request"  element={<PRQPage />} />
-          <Route path="/reporting/team"          element={<PlaceholderPage code="WTP" />} />
-          <Route path="/container"               element={<CIIPage />} />
-          <Route path="/container/reprint"       element={<PlaceholderPage code="LRP" />} />
-          <Route path="/overpack"                element={<PlaceholderPage code="OCC" />} />
-        </Route>
-      </Route>
+			<Route element={<ProtectedRoute />}>
+				<Route
+					element={
+						<StagingProvider>
+							<PIIProvider>
+								<ISIProvider>
+									<LIIProvider>
+										<PIPProvider>
+											<SDPProvider>
+												<MNPProvider>
+													<IIDProvider>
+														<PARProvider>
+															<WLHProvider>
+																<SARProvider>
+																	<ELAProvider>
+																		<ELZProvider>
+																			<CIIProvider>
+																				<PRQProvider>
+																					<ReasonCodeSessionProvider>
+																						<AppShell />
+																					</ReasonCodeSessionProvider>
+																				</PRQProvider>
+																			</CIIProvider>
+																		</ELZProvider>
+																	</ELAProvider>
+																</SARProvider>
+															</WLHProvider>
+														</PARProvider>
+													</IIDProvider>
+												</MNPProvider>
+											</SDPProvider>
+										</PIPProvider>
+									</LIIProvider>
+								</ISIProvider>
+							</PIIProvider>
+						</StagingProvider>
+					}
+				>
+					<Route path="/" element={<HomePage />} />
+					{/* Phase 6 screens */}
+					<Route path="/pull" element={<PIPPage />} />
+					<Route path="/put/directed" element={<SDPPage />} />
+					<Route path="/put/manual" element={<MNPPage />} />
+					<Route path="/pallet" element={<PIIPage />} />
+					<Route path="/item" element={<IIDPage />} />
+					<Route path="/pallet/reinstate" element={<PARPage />} />
+					<Route path="/location" element={<LIIPage />} />
+					<Route path="/hold" element={<WLHPage />} />
+					<Route path="/staged-aisle" element={<SARPage />} />
+					<Route path="/storage-inquiry" element={<ISIPage />} />
+					<Route path="/empty/aisle" element={<ELAPage />} />
+					<Route path="/empty/zone" element={<ELZPage />} />
+					<Route path="/stage" element={<STGPage />} />
+					<Route path="/reporting/individual" element={<IRPPage />} />
+					<Route path="/reporting/individual/:functionCode" element={<IRPHourlyPage />} />
+					<Route path="/reporting/pull-request" element={<PRQPage />} />
+					<Route path="/reporting/team" element={<PlaceholderPage code="WTP" />} />
+					<Route path="/container" element={<CIIPage />} />
+					<Route path="/container/reprint" element={<PlaceholderPage code="LRP" />} />
+					<Route path="/overpack" element={<PlaceholderPage code="OCC" />} />
+				</Route>
+			</Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+			<Route path="*" element={<Navigate to="/" replace />} />
+		</Routes>
+	);
 }

@@ -8,15 +8,15 @@ import { EmbeddedSessionGate } from './components/embed/EmbeddedSessionGate.tsx'
 import { ScaleToFit } from './components/shell/ScaleToFit.tsx';
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <ScaleToFit>
-          <EmbeddedSessionGate>
-            <App />
-          </EmbeddedSessionGate>
-        </ScaleToFit>
-      </AuthProvider>
-    </BrowserRouter>
-  </StrictMode>,
+	<StrictMode>
+		<BrowserRouter>
+			<AuthProvider>
+				<ScaleToFit>
+					<EmbeddedSessionGate>
+						<App />
+					</EmbeddedSessionGate>
+				</ScaleToFit>
+			</AuthProvider>
+		</BrowserRouter>
+	</StrictMode>
 );

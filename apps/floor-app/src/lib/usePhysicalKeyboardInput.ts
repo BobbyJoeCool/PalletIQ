@@ -28,85 +28,85 @@ const SCAN_GAP_MS = 50;
  *   that takes its own keyboard input is open)
  */
 export function usePhysicalKeyboardInput(enabled: boolean): void {
-  const { activePanel, activeFieldId, handleKey, deliverScan, hidePanel } = useNumpad();
+	const { activePanel, activeFieldId, handleKey, deliverScan, hidePanel } = useNumpad();
 
-  // The listener reads the latest panel/field without being re-attached on every change.
-  const panelRef = useRef(activePanel);
-  const fieldIdRef = useRef(activeFieldId);
-  useEffect(() => {
-    panelRef.current = activePanel;
-    fieldIdRef.current = activeFieldId;
-  }, [activePanel, activeFieldId]);
+	// The listener reads the latest panel/field without being re-attached on every change.
+	const panelRef = useRef(activePanel);
+	const fieldIdRef = useRef(activeFieldId);
+	useEffect(() => {
+		panelRef.current = activePanel;
+		fieldIdRef.current = activeFieldId;
+	}, [activePanel, activeFieldId]);
 
-  useEffect(() => {
-    if (!enabled) return;
+	useEffect(() => {
+		if (!enabled) return;
 
-    let held = '';
-    let timer: ReturnType<typeof setTimeout> | undefined;
+		let held = '';
+		let timer: ReturnType<typeof setTimeout> | undefined;
 
-    /** Dispatches every held character to the active field, dropping ones it can't take. */
-    function flushHeld() {
-      clearTimeout(timer);
-      const chars = held;
-      held = '';
-      for (const ch of chars) {
-        const key = toFieldCharacter(ch, panelRef.current);
-        if (key) handleKey(key);
-      }
-    }
+		/** Dispatches every held character to the active field, dropping ones it can't take. */
+		function flushHeld() {
+			clearTimeout(timer);
+			const chars = held;
+			held = '';
+			for (const ch of chars) {
+				const key = toFieldCharacter(ch, panelRef.current);
+				if (key) handleKey(key);
+			}
+		}
 
-    /**
-     * Takes a key away from the browser: no default action, and no focused button left
-     * behind to be "clicked" by Enter/Space (field boxes are buttons, and clicking one
-     * leaves it focused).
-     */
-    function claim(e: KeyboardEvent) {
-      e.preventDefault();
-      if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
-    }
+		/**
+		 * Takes a key away from the browser: no default action, and no focused button left
+		 * behind to be "clicked" by Enter/Space (field boxes are buttons, and clicking one
+		 * leaves it focused).
+		 */
+		function claim(e: KeyboardEvent) {
+			e.preventDefault();
+			if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+		}
 
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+		function onKeyDown(e: KeyboardEvent) {
+			if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (e.key === 'Tab') {
-        claim(e);
-        flushHeld();
-        handleKey(e.shiftKey ? 'Back Tab' : 'Tab');
-        return;
-      }
+			if (e.key === 'Tab') {
+				claim(e);
+				flushHeld();
+				handleKey(e.shiftKey ? 'Back Tab' : 'Tab');
+				return;
+			}
 
-      if (fieldIdRef.current == null) return;
+			if (fieldIdRef.current == null) return;
 
-      if (e.key.length === 1) {
-        claim(e);
-        held += e.key;
-        clearTimeout(timer);
-        timer = setTimeout(flushHeld, SCAN_GAP_MS);
-        return;
-      }
+			if (e.key.length === 1) {
+				claim(e);
+				held += e.key;
+				clearTimeout(timer);
+				timer = setTimeout(flushHeld, SCAN_GAP_MS);
+				return;
+			}
 
-      const control = toControlKey(e.key);
-      if (!control) return;
-      claim(e);
+			const control = toControlKey(e.key);
+			if (!control) return;
+			claim(e);
 
-      if (control === 'Enter' && held.length > 1) {
-        // A burst still held when Enter lands is a scan — deliver it whole.
-        clearTimeout(timer);
-        const scanned = held;
-        held = '';
-        deliverScan(scanned);
-        return;
-      }
+			if (control === 'Enter' && held.length > 1) {
+				// A burst still held when Enter lands is a scan — deliver it whole.
+				clearTimeout(timer);
+				const scanned = held;
+				held = '';
+				deliverScan(scanned);
+				return;
+			}
 
-      flushHeld();
-      if (control === 'Escape') hidePanel();
-      else handleKey(control);
-    }
+			flushHeld();
+			if (control === 'Escape') hidePanel();
+			else handleKey(control);
+		}
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      clearTimeout(timer);
-    };
-  }, [enabled, handleKey, deliverScan, hidePanel]);
+		window.addEventListener('keydown', onKeyDown);
+		return () => {
+			window.removeEventListener('keydown', onKeyDown);
+			clearTimeout(timer);
+		};
+	}, [enabled, handleKey, deliverScan, hidePanel]);
 }

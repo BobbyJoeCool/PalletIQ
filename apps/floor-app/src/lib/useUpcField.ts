@@ -2,22 +2,22 @@ import { useCallback, useState } from 'react';
 import { useNumpadField } from './useNumpadField';
 
 export interface UpcFieldOptions<T> {
-  /** Resolves a UPC against the API — each screen supplies its own endpoint and response
-   *  shape (PAR/IID: an item lookup; ISI: a locations lookup). */
-  fetch: (upc: string) => Promise<T>;
-  /** Fires on a successful resolve, with the resolved (trimmed) UPC alongside the data —
-   *  mirrors `useDpciFields`'s `onResolved(data, dpci)` shape. */
-  onResolved?: (data: T, upc: string) => void;
-  /** Fires on a failed resolve, in addition to the hook's own `upcInvalid` flip — for a
-   *  screen-specific side effect (message-bar text, clearing other state). */
-  onNotFound?: (upc: string) => void;
-  /** Fires immediately before every resolve attempt — its own invalid flag always resets
-   *  on the next resolve regardless; this is for a screen-specific side effect alongside
-   *  that, e.g. closing the numpad panel (IID's `hidePanel`). Does **not** clear a sibling
-   *  DPCI chain — see the class doc's own note on the established UPC/DPCI asymmetry, and
-   *  don't add that here; it goes through `onResolved` instead. Mirrors `useDpciFields`'s
-   *  `onBeforeResolve`. */
-  onBeforeResolve?: () => void;
+	/** Resolves a UPC against the API — each screen supplies its own endpoint and response
+	 *  shape (PAR/IID: an item lookup; ISI: a locations lookup). */
+	fetch: (upc: string) => Promise<T>;
+	/** Fires on a successful resolve, with the resolved (trimmed) UPC alongside the data —
+	 *  mirrors `useDpciFields`'s `onResolved(data, dpci)` shape. */
+	onResolved?: (data: T, upc: string) => void;
+	/** Fires on a failed resolve, in addition to the hook's own `upcInvalid` flip — for a
+	 *  screen-specific side effect (message-bar text, clearing other state). */
+	onNotFound?: (upc: string) => void;
+	/** Fires immediately before every resolve attempt — its own invalid flag always resets
+	 *  on the next resolve regardless; this is for a screen-specific side effect alongside
+	 *  that, e.g. closing the numpad panel (IID's `hidePanel`). Does **not** clear a sibling
+	 *  DPCI chain — see the class doc's own note on the established UPC/DPCI asymmetry, and
+	 *  don't add that here; it goes through `onResolved` instead. Mirrors `useDpciFields`'s
+	 *  `onBeforeResolve`. */
+	onBeforeResolve?: () => void;
 }
 
 /**
@@ -53,55 +53,63 @@ export interface UpcFieldOptions<T> {
  * passed to it directly (from the numpad's own commit callback, or from `loadUpc`'s
  * argument), never a value read back off `field` itself.
  */
-export function useUpcField<T>({ fetch, onResolved, onNotFound, onBeforeResolve }: UpcFieldOptions<T>) {
-  const field = useNumpadField('numpad');
-  const [upcInvalid, setUpcInvalid] = useState(false);
-  const [loading, setLoading] = useState(false);
+export function useUpcField<T>({
+	fetch,
+	onResolved,
+	onNotFound,
+	onBeforeResolve,
+}: UpcFieldOptions<T>) {
+	const field = useNumpadField('numpad');
+	const [upcInvalid, setUpcInvalid] = useState(false);
+	const [loading, setLoading] = useState(false);
 
-  const resolve = useCallback(async (value: string) => {
-    const trimmed = value.trim();
-    if (!trimmed) return;
-    onBeforeResolve?.();
-    setLoading(true);
-    try {
-      const data = await fetch(trimmed);
-      onResolved?.(data, trimmed);
-      setUpcInvalid(false);
-    } catch {
-      setUpcInvalid(true);
-      onNotFound?.(trimmed);
-    } finally {
-      setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetch]);
+	const resolve = useCallback(
+		async (value: string) => {
+			const trimmed = value.trim();
+			if (!trimmed) return;
+			onBeforeResolve?.();
+			setLoading(true);
+			try {
+				const data = await fetch(trimmed);
+				onResolved?.(data, trimmed);
+				setUpcInvalid(false);
+			} catch {
+				setUpcInvalid(true);
+				onNotFound?.(trimmed);
+			} finally {
+				setLoading(false);
+			}
+		},
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[fetch]
+	);
 
-  /** Registers the field's numpad handler, wired to resolve on confirm. */
-  function focusField() {
-    field.focus((v) => void resolve(v));
-  }
+	/** Registers the field's numpad handler, wired to resolve on confirm. */
+	function focusField() {
+		field.focus((v) => void resolve(v));
+	}
 
-  /** Populates the box AND resolves — for a caller that delivers a whole UPC at once
-   *  outside the interactive typing path (a demo button, a `?upc=` URL param). */
-  function loadUpc(value: string) {
-    field.set(value);
-    void resolve(value);
-  }
+	/** Populates the box AND resolves — for a caller that delivers a whole UPC at once
+	 *  outside the interactive typing path (a demo button, a `?upc=` URL param). */
+	function loadUpc(value: string) {
+		field.set(value);
+		void resolve(value);
+	}
 
-  function clear() {
-    field.clear();
-    setUpcInvalid(false);
-  }
+	function clear() {
+		field.clear();
+		setUpcInvalid(false);
+	}
 
-  /** Escape hatch (Feature 10's own contract for the "genuinely cross-cutting" case) for
-   *  a rejection discovered *outside* this hook's own resolve — e.g. a compound submit
-   *  (PAR's `doSubmit`) whose server-side create call comes back `UPC_NOT_FOUND` for a
-   *  value that looked valid at its own last resolve (a stale race, not this hook's own
-   *  check failing). Marks invalid only — a later successful resolve (or `clear()`) is
-   *  what un-marks it, same as every other invalid-wash field in the app. */
-  function markInvalid() {
-    setUpcInvalid(true);
-  }
+	/** Escape hatch (Feature 10's own contract for the "genuinely cross-cutting" case) for
+	 *  a rejection discovered *outside* this hook's own resolve — e.g. a compound submit
+	 *  (PAR's `doSubmit`) whose server-side create call comes back `UPC_NOT_FOUND` for a
+	 *  value that looked valid at its own last resolve (a stale race, not this hook's own
+	 *  check failing). Marks invalid only — a later successful resolve (or `clear()`) is
+	 *  what un-marks it, same as every other invalid-wash field in the app. */
+	function markInvalid() {
+		setUpcInvalid(true);
+	}
 
-  return { field, upcInvalid, loading, focusField, loadUpc, clear, markInvalid };
+	return { field, upcInvalid, loading, focusField, loadUpc, clear, markInvalid };
 }

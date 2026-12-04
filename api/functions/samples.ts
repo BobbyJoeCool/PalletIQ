@@ -22,54 +22,54 @@ import { whereAcceptsPut } from '../lib/locationPolicy.js';
  * @throws 404 NOT_FOUND if no containers exist matching the status (and fn, if given)
  */
 async function sampleContainer(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const fn = params.get('fn') ?? undefined;
-  const status = params.get('status') ?? 'PRINTED';
-  const typeParam = params.get('type') ?? undefined;
+	const params = new URL(req.url).searchParams;
+	const fn = params.get('fn') ?? undefined;
+	const status = params.get('status') ?? 'PRINTED';
+	const typeParam = params.get('type') ?? undefined;
 
-  if (typeParam === '92') {
-    const count = await prisma.overpack.count();
-    if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-    const skip = Math.floor(Math.random() * count);
-    const op = await prisma.overpack.findFirst({ skip, select: { cid: true } });
-    return { containerId: op!.cid };
-  }
+	if (typeParam === '92') {
+		const count = await prisma.overpack.count();
+		if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+		const skip = Math.floor(Math.random() * count);
+		const op = await prisma.overpack.findFirst({ skip, select: { cid: true } });
+		return { containerId: op!.cid };
+	}
 
-  if (typeParam === '94') {
-    const where94 = status !== 'PRINTED' ? { status } : {};
-    const count = await prisma.sSPUnit.count({ where: where94 });
-    if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-    const skip = Math.floor(Math.random() * count);
-    const unit = await prisma.sSPUnit.findFirst({ where: where94, skip, select: { cid: true } });
-    return { containerId: unit!.cid };
-  }
+	if (typeParam === '94') {
+		const where94 = status !== 'PRINTED' ? { status } : {};
+		const count = await prisma.sSPUnit.count({ where: where94 });
+		if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+		const skip = Math.floor(Math.random() * count);
+		const unit = await prisma.sSPUnit.findFirst({ where: where94, skip, select: { cid: true } });
+		return { containerId: unit!.cid };
+	}
 
-  if (typeParam === '95') {
-    const where95 = status !== 'PRINTED' ? { status } : {};
-    const count = await prisma.strayEach.count({ where: where95 });
-    if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-    const skip = Math.floor(Math.random() * count);
-    const stray = await prisma.strayEach.findFirst({ where: where95, skip, select: { cid: true } });
-    return { containerId: stray!.cid };
-  }
+	if (typeParam === '95') {
+		const where95 = status !== 'PRINTED' ? { status } : {};
+		const count = await prisma.strayEach.count({ where: where95 });
+		if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+		const skip = Math.floor(Math.random() * count);
+		const stray = await prisma.strayEach.findFirst({ where: where95, skip, select: { cid: true } });
+		return { containerId: stray!.cid };
+	}
 
-  // Types 91 (Full Case) and 93 (SSP Pull Master) — both in Container table
-  const cidPrefix = typeParam === '93' ? '93' : typeParam === '91' ? '91' : undefined;
-  const where = {
-    status,
-    ...(fn ? { pullFunction: fn } : {}),
-    ...(cidPrefix ? { cid: { startsWith: cidPrefix } } : {}),
-  };
+	// Types 91 (Full Case) and 93 (SSP Pull Master) — both in Container table
+	const cidPrefix = typeParam === '93' ? '93' : typeParam === '91' ? '91' : undefined;
+	const where = {
+		status,
+		...(fn ? { pullFunction: fn } : {}),
+		...(cidPrefix ? { cid: { startsWith: cidPrefix } } : {}),
+	};
 
-  const count = await prisma.container.count({ where });
-  if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const count = await prisma.container.count({ where });
+	if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const skip = Math.floor(Math.random() * count);
-  const container = await prisma.container.findFirst({ where, skip, select: { cid: true } });
+	const skip = Math.floor(Math.random() * count);
+	const container = await prisma.container.findFirst({ where, skip, select: { cid: true } });
 
-  return { containerId: container!.cid };
+	return { containerId: container!.cid };
 }
 
 /**
@@ -124,74 +124,78 @@ async function sampleContainer(req: HttpRequest, _ctx: InvocationContext): Promi
  * @throws 404 NOT_FOUND if no pallets match the requested status (and aisle's Storage Code/Size, if given)
  */
 async function samplePallet(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const statusParam = params.get('status') ?? 'stored';
-  const aisleParam = params.get('aisle');
-  const aisle = aisleParam ? parseInt(aisleParam, 10) : null;
-  // Excludes a currently-entered Size/Storage Code override (SDP) from the pick — without
-  // this, a demo Put/Move frequently lands on a pallet that already naturally matches the
-  // override, so directing it doesn't visibly demonstrate the override actually changing
-  // anything. Size has no effect for "unlocated" pallets below (they have no Size of their
-  // own yet — see this function's own doc comment); only Storage Code applies there.
-  const excludeStorageCode = params.get('excludeStorageCode') || undefined;
-  const excludeSize = params.get('excludeSize') || undefined;
+	const params = new URL(req.url).searchParams;
+	const statusParam = params.get('status') ?? 'stored';
+	const aisleParam = params.get('aisle');
+	const aisle = aisleParam ? parseInt(aisleParam, 10) : null;
+	// Excludes a currently-entered Size/Storage Code override (SDP) from the pick — without
+	// this, a demo Put/Move frequently lands on a pallet that already naturally matches the
+	// override, so directing it doesn't visibly demonstrate the override actually changing
+	// anything. Size has no effect for "unlocated" pallets below (they have no Size of their
+	// own yet — see this function's own doc comment); only Storage Code applies there.
+	const excludeStorageCode = params.get('excludeStorageCode') || undefined;
+	const excludeSize = params.get('excludeSize') || undefined;
 
-  let aislePairs: { storageCode: string; size: string }[] | null = null;
-  if (aisle != null && !isNaN(aisle)) {
-    // Mirrors findNextLocation's own eligibility criteria exactly (status EMPTY/STAGED,
-    // not contracted, not held in a way that blocks a put) — a (Storage Code, Size) pair
-    // that technically exists in the aisle but only on STORED/RESERVED/contracted/held
-    // rows has zero actually-eligible locations right now, so matching on it would still
-    // send a demo pallet into a NO_LOCATIONS dead end.
-    aislePairs = await prisma.location.findMany({
-      where: {
-        aisle,
-        status: { in: ['EMPTY', 'STAGED'] },
-        ...whereAcceptsPut(),
-      },
-      select: { storageCode: true, size: true },
-      distinct: ['storageCode', 'size'],
-    });
-  }
-  const aisleStorageCodes = aislePairs ? [...new Set(aislePairs.map((p) => p.storageCode))] : null;
+	let aislePairs: { storageCode: string; size: string }[] | null = null;
+	if (aisle != null && !isNaN(aisle)) {
+		// Mirrors findNextLocation's own eligibility criteria exactly (status EMPTY/STAGED,
+		// not contracted, not held in a way that blocks a put) — a (Storage Code, Size) pair
+		// that technically exists in the aisle but only on STORED/RESERVED/contracted/held
+		// rows has zero actually-eligible locations right now, so matching on it would still
+		// send a demo pallet into a NO_LOCATIONS dead end.
+		aislePairs = await prisma.location.findMany({
+			where: {
+				aisle,
+				status: { in: ['EMPTY', 'STAGED'] },
+				...whereAcceptsPut(),
+			},
+			select: { storageCode: true, size: true },
+			distinct: ['storageCode', 'size'],
+		});
+	}
+	const aisleStorageCodes = aislePairs ? [...new Set(aislePairs.map((p) => p.storageCode))] : null;
 
-  const where =
-    statusParam === 'unlocated'
-      ? {
-          locationAisle: null,
-          ...((aisleStorageCodes || excludeStorageCode) && {
-            itemRef: {
-              storageCode: {
-                ...(aisleStorageCodes && { in: aisleStorageCodes }),
-                ...(excludeStorageCode && { not: excludeStorageCode }),
-              },
-            },
-          }),
-        }
-    : statusParam === 'no-cartons' ? { currentCartons: { lte: 0 } }
-    : statusParam === 'canceled' ? { status: 'CANCELED' }
-    : statusParam === 'pull-pending'
-      ? { containers: { some: { ...whereOpenContainer() } } }
-    : {
-        locationAisle: { not: null },
-        ...(aislePairs && { OR: aislePairs.map((p) => ({ storageCode: p.storageCode, size: p.size })) }),
-        ...(excludeStorageCode && { storageCode: { not: excludeStorageCode } }),
-        ...(excludeSize && { size: { not: excludeSize } }),
-      };
+	const where =
+		statusParam === 'unlocated'
+			? {
+					locationAisle: null,
+					...((aisleStorageCodes || excludeStorageCode) && {
+						itemRef: {
+							storageCode: {
+								...(aisleStorageCodes && { in: aisleStorageCodes }),
+								...(excludeStorageCode && { not: excludeStorageCode }),
+							},
+						},
+					}),
+				}
+			: statusParam === 'no-cartons'
+				? { currentCartons: { lte: 0 } }
+				: statusParam === 'canceled'
+					? { status: 'CANCELED' }
+					: statusParam === 'pull-pending'
+						? { containers: { some: { ...whereOpenContainer() } } }
+						: {
+								locationAisle: { not: null },
+								...(aislePairs && {
+									OR: aislePairs.map((p) => ({ storageCode: p.storageCode, size: p.size })),
+								}),
+								...(excludeStorageCode && { storageCode: { not: excludeStorageCode } }),
+								...(excludeSize && { size: { not: excludeSize } }),
+							};
 
-  const count = await prisma.pallet.count({ where });
-  if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const count = await prisma.pallet.count({ where });
+	if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const skip = Math.floor(Math.random() * count);
-  const pallet = await prisma.pallet.findFirst({
-    where,
-    skip,
-    select: { pid: true },
-  });
+	const skip = Math.floor(Math.random() * count);
+	const pallet = await prisma.pallet.findFirst({
+		where,
+		skip,
+		select: { pid: true },
+	});
 
-  return { palletId: pallet!.pid };
+	return { palletId: pallet!.pid };
 }
 
 /**
@@ -226,44 +230,46 @@ async function samplePallet(req: HttpRequest, _ctx: InvocationContext): Promise<
  * @throws 400 INVALID_INPUT if `status` is missing; 404 NOT_FOUND if no pallet matches
  */
 async function samplePalletByStatus(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const status = params.get('status');
-  if (!status) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-  const storageCode = params.get('storageCode') || undefined;
-  const size = params.get('size') || undefined;
-  const aisleParam = params.get('aisle');
-  const aisle = aisleParam ? parseInt(aisleParam, 10) : null;
+	const params = new URL(req.url).searchParams;
+	const status = params.get('status');
+	if (!status) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	const storageCode = params.get('storageCode') || undefined;
+	const size = params.get('size') || undefined;
+	const aisleParam = params.get('aisle');
+	const aisle = aisleParam ? parseInt(aisleParam, 10) : null;
 
-  let aislePairs: { storageCode: string; size: string }[] | null = null;
-  if (aisle != null && !isNaN(aisle)) {
-    aislePairs = await prisma.location.findMany({
-      where: {
-        aisle,
-        status: { in: ['EMPTY', 'STAGED'] },
-        ...whereAcceptsPut(),
-      },
-      select: { storageCode: true, size: true },
-      distinct: ['storageCode', 'size'],
-    });
-    if (aislePairs.length === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-  }
+	let aislePairs: { storageCode: string; size: string }[] | null = null;
+	if (aisle != null && !isNaN(aisle)) {
+		aislePairs = await prisma.location.findMany({
+			where: {
+				aisle,
+				status: { in: ['EMPTY', 'STAGED'] },
+				...whereAcceptsPut(),
+			},
+			select: { storageCode: true, size: true },
+			distinct: ['storageCode', 'size'],
+		});
+		if (aislePairs.length === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	}
 
-  const where = {
-    status,
-    ...(storageCode && { storageCode }),
-    ...(size && { size }),
-    ...(aislePairs && { OR: aislePairs.map((p) => ({ storageCode: p.storageCode, size: p.size })) }),
-  };
+	const where = {
+		status,
+		...(storageCode && { storageCode }),
+		...(size && { size }),
+		...(aislePairs && {
+			OR: aislePairs.map((p) => ({ storageCode: p.storageCode, size: p.size })),
+		}),
+	};
 
-  const count = await prisma.pallet.count({ where });
-  if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const count = await prisma.pallet.count({ where });
+	if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const skip = Math.floor(Math.random() * count);
-  const pallet = await prisma.pallet.findFirst({ where, skip, select: { pid: true } });
+	const skip = Math.floor(Math.random() * count);
+	const pallet = await prisma.pallet.findFirst({ where, skip, select: { pid: true } });
 
-  return { palletId: pallet!.pid };
+	return { palletId: pallet!.pid };
 }
 
 /**
@@ -319,149 +325,175 @@ async function samplePalletByStatus(req: HttpRequest, _ctx: InvocationContext): 
  *   satisfy the request
  */
 async function sampleLocation(req: HttpRequest, _ctx: InvocationContext): Promise<unknown> {
-  await requireAuth(req);
+	await requireAuth(req);
 
-  const params = new URL(req.url).searchParams;
-  const statusParam = params.get('status') || undefined;
-  const storageCode = params.get('storageCode') || undefined;
+	const params = new URL(req.url).searchParams;
+	const statusParam = params.get('status') || undefined;
+	const storageCode = params.get('storageCode') || undefined;
 
-  if (statusParam === 'wrongType') {
-    if (!storageCode) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
-    const where = { status: 'EMPTY', storageCode: { not: storageCode } };
-    const count = await prisma.location.count({ where });
-    if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	if (statusParam === 'wrongType') {
+		if (!storageCode) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+		const where = { status: 'EMPTY', storageCode: { not: storageCode } };
+		const count = await prisma.location.count({ where });
+		if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-    const skip = Math.floor(Math.random() * count);
-    const location = await prisma.location.findFirst({ where, skip, select: { aisle: true, bin: true, level: true } });
-    if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+		const skip = Math.floor(Math.random() * count);
+		const location = await prisma.location.findFirst({
+			where,
+			skip,
+			select: { aisle: true, bin: true, level: true },
+		});
+		if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-    const id = String(location.aisle).padStart(3, '0') + String(location.bin).padStart(3, '0');
-    return { locationId: id, level: location.level };
-  }
+		const id = String(location.aisle).padStart(3, '0') + String(location.bin).padStart(3, '0');
+		return { locationId: id, level: location.level };
+	}
 
-  if (statusParam === 'consolidate') {
-    const palletIdParam = params.get('palletId');
-    const palletId = palletIdParam ? parseInt(palletIdParam, 10) : NaN;
-    if (isNaN(palletId)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
+	if (statusParam === 'consolidate') {
+		const palletIdParam = params.get('palletId');
+		const palletId = palletIdParam ? parseInt(palletIdParam, 10) : NaN;
+		if (isNaN(palletId)) throw Object.assign(new Error('INVALID_INPUT'), { status: 400 });
 
-    const source = await prisma.pallet.findUnique({
-      where: { pid: palletId },
-      select: { dept: true, class: true, item: true },
-    });
-    if (!source) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+		const source = await prisma.pallet.findUnique({
+			where: { pid: palletId },
+			select: { dept: true, class: true, item: true },
+		});
+		if (!source) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-    const match = await prisma.pallet.findFirst({
-      where: {
-        dept: source.dept, class: source.class, item: source.item,
-        status: 'STORED', pid: { not: palletId }, locationAisle: { not: null },
-      },
-      select: { locationAisle: true, locationBin: true, locationLevel: true },
-    });
-    if (!match) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+		const match = await prisma.pallet.findFirst({
+			where: {
+				dept: source.dept,
+				class: source.class,
+				item: source.item,
+				status: 'STORED',
+				pid: { not: palletId },
+				locationAisle: { not: null },
+			},
+			select: { locationAisle: true, locationBin: true, locationLevel: true },
+		});
+		if (!match) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-    const id = String(match.locationAisle).padStart(3, '0') + String(match.locationBin).padStart(3, '0');
-    return { locationId: id, level: match.locationLevel };
-  }
+		const id =
+			String(match.locationAisle).padStart(3, '0') + String(match.locationBin).padStart(3, '0');
+		return { locationId: id, level: match.locationLevel };
+	}
 
-  // Independent Multi-Occupant axis — computed up front (rather than inline in `where`)
-  // since it needs its own groupBy query, unlike every other axis below, which are plain
-  // scalar/relational conditions on Location itself.
-  const multiOccupant = params.get('multiOccupant') || undefined;
-  let multiOccupantKeys: { aisle: number; bin: number; level: number }[] | null = null;
-  if (multiOccupant === 'multi' || multiOccupant === 'single') {
-    const groups = await prisma.pallet.groupBy({
-      by: ['locationAisle', 'locationBin', 'locationLevel'],
-      where: { locationAisle: { not: null } },
-      _count: { pid: true },
-      having: { pid: { _count: { gt: 1 } } },
-    });
-    multiOccupantKeys = groups
-      .filter((g) => g.locationAisle != null && g.locationBin != null && g.locationLevel != null)
-      .map((g) => ({ aisle: g.locationAisle!, bin: g.locationBin!, level: g.locationLevel! }));
-    if (multiOccupant === 'multi' && multiOccupantKeys.length === 0) {
-      throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
-    }
-  }
+	// Independent Multi-Occupant axis — computed up front (rather than inline in `where`)
+	// since it needs its own groupBy query, unlike every other axis below, which are plain
+	// scalar/relational conditions on Location itself.
+	const multiOccupant = params.get('multiOccupant') || undefined;
+	let multiOccupantKeys: { aisle: number; bin: number; level: number }[] | null = null;
+	if (multiOccupant === 'multi' || multiOccupant === 'single') {
+		const groups = await prisma.pallet.groupBy({
+			by: ['locationAisle', 'locationBin', 'locationLevel'],
+			where: { locationAisle: { not: null } },
+			_count: { pid: true },
+			having: { pid: { _count: { gt: 1 } } },
+		});
+		multiOccupantKeys = groups
+			.filter((g) => g.locationAisle != null && g.locationBin != null && g.locationLevel != null)
+			.map((g) => ({ aisle: g.locationAisle!, bin: g.locationBin!, level: g.locationLevel! }));
+		if (multiOccupant === 'multi' && multiOccupantKeys.length === 0) {
+			throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+		}
+	}
 
-  const size = params.get('size') || undefined;
-  const zoneParam = params.get('zone');
-  const zone = zoneParam ? parseInt(zoneParam, 10) : undefined;
-  const aisleParam = params.get('aisle');
-  const aisle = aisleParam ? parseInt(aisleParam, 10) : undefined;
-  const levelParam = params.get('level');
-  const level = levelParam ? parseInt(levelParam, 10) : undefined;
-  const hold = params.get('hold') || undefined;
-  const contraction = params.get('contraction') || undefined;
+	const size = params.get('size') || undefined;
+	const zoneParam = params.get('zone');
+	const zone = zoneParam ? parseInt(zoneParam, 10) : undefined;
+	const aisleParam = params.get('aisle');
+	const aisle = aisleParam ? parseInt(aisleParam, 10) : undefined;
+	const levelParam = params.get('level');
+	const level = levelParam ? parseInt(levelParam, 10) : undefined;
+	const hold = params.get('hold') || undefined;
+	const contraction = params.get('contraction') || undefined;
 
-  const where = {
-    ...(statusParam === 'empty'         ? { status: 'EMPTY' }
-      : statusParam === 'stored'      ? { status: 'STORED' }
-      : statusParam === 'staged'      ? { status: 'STAGED' }
-      : statusParam === 'reserved'    ? { status: 'RESERVED' }
-      : statusParam === 'pullPending' ? { pallets: { some: { status: { in: ['CA_PULL_PEND', 'FP_PULL_PEND'] } } } }
-      : {}),
-    ...(storageCode && { storageCode }),
-    ...(size && { size }),
-    ...(zone !== undefined && !isNaN(zone) && { zone }),
-    ...(aisle !== undefined && !isNaN(aisle) && { aisle }),
-    ...(level !== undefined && !isNaN(level) && { level }),
-    ...(hold === 'not'        ? { holdCategory: null }
-      : hold === 'any_hold' ? { holdCategory: { not: null } }
-      : hold === 'in'       ? { holdCategory: 'HOLD_IN' }
-      : hold === 'out'      ? { holdCategory: 'HOLD_OUT' }
-      : hold === 'both'     ? { holdCategory: 'HOLD_BOTH' }
-      : hold === 'perm'     ? { holdCategory: 'HOLD_PERM' }
-      : {}),
-    ...(contraction === 'yes' ? { contraction: true }
-      : contraction === 'no' ? { contraction: false }
-      : {}),
-    ...(multiOccupant === 'multi'
-        ? { OR: multiOccupantKeys!.map((k) => ({ aisle: k.aisle, bin: k.bin, level: k.level })) }
-      : multiOccupant === 'single' && multiOccupantKeys!.length > 0
-        ? { NOT: { OR: multiOccupantKeys!.map((k) => ({ aisle: k.aisle, bin: k.bin, level: k.level })) } }
-      : {}),
-  };
+	const where = {
+		...(statusParam === 'empty'
+			? { status: 'EMPTY' }
+			: statusParam === 'stored'
+				? { status: 'STORED' }
+				: statusParam === 'staged'
+					? { status: 'STAGED' }
+					: statusParam === 'reserved'
+						? { status: 'RESERVED' }
+						: statusParam === 'pullPending'
+							? { pallets: { some: { status: { in: ['CA_PULL_PEND', 'FP_PULL_PEND'] } } } }
+							: {}),
+		...(storageCode && { storageCode }),
+		...(size && { size }),
+		...(zone !== undefined && !isNaN(zone) && { zone }),
+		...(aisle !== undefined && !isNaN(aisle) && { aisle }),
+		...(level !== undefined && !isNaN(level) && { level }),
+		...(hold === 'not'
+			? { holdCategory: null }
+			: hold === 'any_hold'
+				? { holdCategory: { not: null } }
+				: hold === 'in'
+					? { holdCategory: 'HOLD_IN' }
+					: hold === 'out'
+						? { holdCategory: 'HOLD_OUT' }
+						: hold === 'both'
+							? { holdCategory: 'HOLD_BOTH' }
+							: hold === 'perm'
+								? { holdCategory: 'HOLD_PERM' }
+								: {}),
+		...(contraction === 'yes'
+			? { contraction: true }
+			: contraction === 'no'
+				? { contraction: false }
+				: {}),
+		...(multiOccupant === 'multi'
+			? { OR: multiOccupantKeys!.map((k) => ({ aisle: k.aisle, bin: k.bin, level: k.level })) }
+			: multiOccupant === 'single' && multiOccupantKeys!.length > 0
+				? {
+						NOT: {
+							OR: multiOccupantKeys!.map((k) => ({ aisle: k.aisle, bin: k.bin, level: k.level })),
+						},
+					}
+				: {}),
+	};
 
-  const count = await prisma.location.count({ where });
-  if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	const count = await prisma.location.count({ where });
+	if (count === 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const skip = Math.floor(Math.random() * count);
-  const location = await prisma.location.findFirst({
-    where,
-    skip,
-    select: { aisle: true, bin: true, level: true },
-  });
+	const skip = Math.floor(Math.random() * count);
+	const location = await prisma.location.findFirst({
+		where,
+		skip,
+		select: { aisle: true, bin: true, level: true },
+	});
 
-  if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
+	if (!location) throw Object.assign(new Error('NOT_FOUND'), { status: 404 });
 
-  const id = String(location.aisle).padStart(3, '0') + String(location.bin).padStart(3, '0');
-  return { locationId: id, level: location.level };
+	const id = String(location.aisle).padStart(3, '0') + String(location.bin).padStart(3, '0');
+	return { locationId: id, level: location.level };
 }
 
 app.http('sampleContainer', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'demo/container',
-  handler: withHandler(sampleContainer),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'demo/container',
+	handler: withHandler(sampleContainer),
 });
 
 app.http('samplePallet', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'demo/pallet',
-  handler: withHandler(samplePallet),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'demo/pallet',
+	handler: withHandler(samplePallet),
 });
 
 app.http('samplePalletByStatus', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'demo/pallet-status',
-  handler: withHandler(samplePalletByStatus),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'demo/pallet-status',
+	handler: withHandler(samplePalletByStatus),
 });
 
 app.http('sampleLocation', {
-  methods: ['GET'],
-  authLevel: 'anonymous',
-  route: 'demo/location',
-  handler: withHandler(sampleLocation),
+	methods: ['GET'],
+	authLevel: 'anonymous',
+	route: 'demo/location',
+	handler: withHandler(sampleLocation),
 });

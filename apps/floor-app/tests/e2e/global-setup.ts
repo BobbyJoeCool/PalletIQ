@@ -5,5 +5,5 @@ import { reseedTestDatabase } from '../../../e2e-test-env';
  * demo data so every run starts from the same kind of state (no-op in `E2E_DB=dev` mode).
  */
 export default async function globalSetup(): Promise<void> {
-  await reseedTestDatabase();
+	await reseedTestDatabase();
 }

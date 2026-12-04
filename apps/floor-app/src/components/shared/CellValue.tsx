@@ -8,15 +8,27 @@
  *  renders an explicit "0(0)" instead of blank — the caller (`AisleSizeTable`) washes the
  *  cell blue for this same condition so it doesn't look identical to a size this aisle
  *  doesn't stock at all. */
-export function CellValue({ empty, staged, total = 0, large = false }: { empty: number; staged: number; total?: number; large?: boolean }) {
-  if (empty === 0 && staged === 0 && total === 0) return null;
-  const showZero = empty === 0 && staged === 0; // total > 0 here, since the check above already returned
-  return (
-    <span className={`font-data font-medium text-white ${large ? 'text-[19px]' : 'text-[15px]'}`}>
-      {(empty > 0 || showZero) && empty}
-      {(staged > 0 || showZero) && (
-        <span className={`text-[#9A9A9A] ml-0.5 ${large ? 'text-[13px]' : 'text-[12px]'}`}>({staged})</span>
-      )}
-    </span>
-  );
+export function CellValue({
+	empty,
+	staged,
+	total = 0,
+	large = false,
+}: {
+	empty: number;
+	staged: number;
+	total?: number;
+	large?: boolean;
+}) {
+	if (empty === 0 && staged === 0 && total === 0) return null;
+	const showZero = empty === 0 && staged === 0; // total > 0 here, since the check above already returned
+	return (
+		<span className={`font-data font-medium text-white ${large ? 'text-[19px]' : 'text-[15px]'}`}>
+			{(empty > 0 || showZero) && empty}
+			{(staged > 0 || showZero) && (
+				<span className={`text-[#9A9A9A] ml-0.5 ${large ? 'text-[13px]' : 'text-[12px]'}`}>
+					({staged})
+				</span>
+			)}
+		</span>
+	);
 }

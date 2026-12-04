@@ -18,8 +18,8 @@ const AUDIT_REF_MIME = 'application/x-palletiq-audit-ref';
  * @param target - the record the chip points at
  */
 export function attachAuditRefToDrag(event: DragEvent, target: AuditRef): void {
-  event.dataTransfer.setData(AUDIT_REF_MIME, JSON.stringify(target));
-  event.dataTransfer.effectAllowed = 'copy';
+	event.dataTransfer.setData(AUDIT_REF_MIME, JSON.stringify(target));
+	event.dataTransfer.effectAllowed = 'copy';
 }
 
 /**
@@ -27,7 +27,7 @@ export function attachAuditRefToDrag(event: DragEvent, target: AuditRef): void {
  * @returns true if what is being dragged is an Audit Tool chip
  */
 export function isAuditRefDrag(event: DragEvent): boolean {
-  return event.dataTransfer.types.includes(AUDIT_REF_MIME);
+	return event.dataTransfer.types.includes(AUDIT_REF_MIME);
 }
 
 /**
@@ -37,12 +37,12 @@ export function isAuditRefDrag(event: DragEvent): boolean {
  * @returns the reference, or null if the drop was not a well-formed chip
  */
 export function readAuditRefDrop(event: DragEvent): AuditRef | null {
-  try {
-    const parsed: unknown = JSON.parse(event.dataTransfer.getData(AUDIT_REF_MIME));
-    if (typeof parsed !== 'object' || parsed === null) return null;
-    const { type, id } = parsed as { type?: unknown; id?: unknown };
-    return isAuditEntityType(type) && typeof id === 'string' ? { type, id } : null;
-  } catch {
-    return null;
-  }
+	try {
+		const parsed: unknown = JSON.parse(event.dataTransfer.getData(AUDIT_REF_MIME));
+		if (typeof parsed !== 'object' || parsed === null) return null;
+		const { type, id } = parsed as { type?: unknown; id?: unknown };
+		return isAuditEntityType(type) && typeof id === 'string' ? { type, id } : null;
+	} catch {
+		return null;
+	}
 }

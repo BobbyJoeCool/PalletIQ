@@ -2,26 +2,26 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNumpadField } from './useNumpadField';
 
 export interface DpciFieldsOptions<T> {
-  /** Resolves a 9-digit DPCI (no dashes) against the API — each screen supplies its own
-   *  endpoint and response shape (PAR/IID: an item lookup; ISI: a locations lookup; PII:
-   *  the same item lookup, used only to confirm existence). */
-  fetch: (dpci: string) => Promise<T>;
-  /** Fires on a successful resolve, with the resolved DPCI in the server's canonical
-   *  `"ddd-cc-iiii"` display form (e.g. for a caller that needs to store/display the value
-   *  actually resolved, not just the returned data — ISI's `search.query`). Optional — a
-   *  caller that only needs `dpciInvalid` itself (e.g. PII, confirming existence without
-   *  displaying a separate looked-up item) can omit this. */
-  onResolved?: (data: T, dpci: string) => void;
-  /** Fires on a failed resolve, in addition to the hook's own `dpciInvalid` flip — for a
-   *  screen-specific side effect (message-bar text, clearing other state). */
-  onNotFound?: (dpci: string) => void;
-  /** Fires immediately before every resolve attempt — e.g. clearing a sibling UPC field
-   *  and its own invalid flag, matching IID/ISI/PAR's established "entering a DPCI clears
-   *  UPC" rule (the asymmetric counterpart to `useUpcField`'s own "entering a UPC backfills
-   *  DPCI" rule — see that hook's own doc comment for the full established convention), or
-   *  closing the numpad panel (IID's `hidePanel`). Not every screen needs this (ISI doesn't
-   *  clear a panel; PII has no UPC field in Edit mode). */
-  onBeforeResolve?: () => void;
+	/** Resolves a 9-digit DPCI (no dashes) against the API — each screen supplies its own
+	 *  endpoint and response shape (PAR/IID: an item lookup; ISI: a locations lookup; PII:
+	 *  the same item lookup, used only to confirm existence). */
+	fetch: (dpci: string) => Promise<T>;
+	/** Fires on a successful resolve, with the resolved DPCI in the server's canonical
+	 *  `"ddd-cc-iiii"` display form (e.g. for a caller that needs to store/display the value
+	 *  actually resolved, not just the returned data — ISI's `search.query`). Optional — a
+	 *  caller that only needs `dpciInvalid` itself (e.g. PII, confirming existence without
+	 *  displaying a separate looked-up item) can omit this. */
+	onResolved?: (data: T, dpci: string) => void;
+	/** Fires on a failed resolve, in addition to the hook's own `dpciInvalid` flip — for a
+	 *  screen-specific side effect (message-bar text, clearing other state). */
+	onNotFound?: (dpci: string) => void;
+	/** Fires immediately before every resolve attempt — e.g. clearing a sibling UPC field
+	 *  and its own invalid flag, matching IID/ISI/PAR's established "entering a DPCI clears
+	 *  UPC" rule (the asymmetric counterpart to `useUpcField`'s own "entering a UPC backfills
+	 *  DPCI" rule — see that hook's own doc comment for the full established convention), or
+	 *  closing the numpad panel (IID's `hidePanel`). Not every screen needs this (ISI doesn't
+	 *  clear a panel; PII has no UPC field in Edit mode). */
+	onBeforeResolve?: () => void;
 }
 
 /**
@@ -71,135 +71,168 @@ export interface DpciFieldsOptions<T> {
  * #1), and every closure — however stale — shares the same mutable ref object, so a
  * stale closure still reads the current value through it (fixing #2).
  */
-export function useDpciFields<T>({ fetch, onResolved, onNotFound, onBeforeResolve }: DpciFieldsOptions<T>) {
-  const deptField = useNumpadField('numpad', 3, true);
-  const classField = useNumpadField('numpad', 2, true);
-  const itemField = useNumpadField('numpad', 4, true);
-  const [dpciInvalid, setDpciInvalid] = useState(false);
-  const [loading, setLoading] = useState(false);
+export function useDpciFields<T>({
+	fetch,
+	onResolved,
+	onNotFound,
+	onBeforeResolve,
+}: DpciFieldsOptions<T>) {
+	const deptField = useNumpadField('numpad', 3, true);
+	const classField = useNumpadField('numpad', 2, true);
+	const itemField = useNumpadField('numpad', 4, true);
+	const [dpciInvalid, setDpciInvalid] = useState(false);
+	const [loading, setLoading] = useState(false);
 
-  const deptValueRef = useRef(deptField.value);
-  const classValueRef = useRef(classField.value);
-  const itemValueRef = useRef(itemField.value);
-  useEffect(() => { deptValueRef.current = deptField.value; }, [deptField.value]);
-  useEffect(() => { classValueRef.current = classField.value; }, [classField.value]);
-  useEffect(() => { itemValueRef.current = itemField.value; }, [itemField.value]);
+	const deptValueRef = useRef(deptField.value);
+	const classValueRef = useRef(classField.value);
+	const itemValueRef = useRef(itemField.value);
+	useEffect(() => {
+		deptValueRef.current = deptField.value;
+	}, [deptField.value]);
+	useEffect(() => {
+		classValueRef.current = classField.value;
+	}, [classField.value]);
+	useEffect(() => {
+		itemValueRef.current = itemField.value;
+	}, [itemField.value]);
 
-  const resolve = useCallback(async (digits: string) => {
-    const dpci = `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5, 9)}`;
-    onBeforeResolve?.();
-    setLoading(true);
-    try {
-      const data = await fetch(digits);
-      onResolved?.(data, dpci);
-      setDpciInvalid(false);
-    } catch {
-      setDpciInvalid(true);
-      onNotFound?.(dpci);
-    } finally {
-      setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetch]);
+	const resolve = useCallback(
+		async (digits: string) => {
+			const dpci = `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5, 9)}`;
+			onBeforeResolve?.();
+			setLoading(true);
+			try {
+				const data = await fetch(digits);
+				onResolved?.(data, dpci);
+				setDpciInvalid(false);
+			} catch {
+				setDpciInvalid(true);
+				onNotFound?.(dpci);
+			} finally {
+				setLoading(false);
+			}
+		},
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[fetch]
+	);
 
-  /** Checks the full triplet's completeness, substituting `overrides` for whichever field
-   *  just confirmed (its own ref hasn't synced yet — the `useEffect` above runs after this
-   *  handler, not before). */
-  const checkComplete = useCallback((overrides: Partial<{ dept: string; class: string; item: string }>) => {
-    const dept = overrides.dept ?? deptValueRef.current;
-    const cls = overrides.class ?? classValueRef.current;
-    const item = overrides.item ?? itemValueRef.current;
-    if (dept.length === 3 && cls.length === 2 && item.length === 4) {
-      void resolve(`${dept}${cls}${item}`);
-    }
-  }, [resolve]);
+	/** Checks the full triplet's completeness, substituting `overrides` for whichever field
+	 *  just confirmed (its own ref hasn't synced yet — the `useEffect` above runs after this
+	 *  handler, not before). */
+	const checkComplete = useCallback(
+		(overrides: Partial<{ dept: string; class: string; item: string }>) => {
+			const dept = overrides.dept ?? deptValueRef.current;
+			const cls = overrides.class ?? classValueRef.current;
+			const item = overrides.item ?? itemValueRef.current;
+			if (dept.length === 3 && cls.length === 2 && item.length === 4) {
+				void resolve(`${dept}${cls}${item}`);
+			}
+		},
+		[resolve]
+	);
 
-  function focusDeptField() { deptField.focus(handleDeptConfirm); }
-  function focusClassField() { classField.focus(handleClassConfirm); }
-  function focusItemField() { itemField.focus(handleItemConfirm); }
+	function focusDeptField() {
+		deptField.focus(handleDeptConfirm);
+	}
+	function focusClassField() {
+		classField.focus(handleClassConfirm);
+	}
+	function focusItemField() {
+		itemField.focus(handleItemConfirm);
+	}
 
-  function handleDeptConfirm(value: string) {
-    const v = value.trim();
-    if (v.length !== 3) return;
-    deptValueRef.current = v;
-    setTimeout(() => focusClassField(), 50);
-    checkComplete({ dept: v });
-  }
-  function handleClassConfirm(value: string) {
-    const v = value.trim();
-    if (v.length !== 2) return;
-    classValueRef.current = v;
-    setTimeout(() => focusItemField(), 50);
-    checkComplete({ class: v });
-  }
-  function handleItemConfirm(value: string) {
-    const v = value.trim();
-    if (v.length !== 4) return;
-    itemValueRef.current = v;
-    checkComplete({ item: v });
-  }
+	function handleDeptConfirm(value: string) {
+		const v = value.trim();
+		if (v.length !== 3) return;
+		deptValueRef.current = v;
+		setTimeout(() => focusClassField(), 50);
+		checkComplete({ dept: v });
+	}
+	function handleClassConfirm(value: string) {
+		const v = value.trim();
+		if (v.length !== 2) return;
+		classValueRef.current = v;
+		setTimeout(() => focusItemField(), 50);
+		checkComplete({ class: v });
+	}
+	function handleItemConfirm(value: string) {
+		const v = value.trim();
+		if (v.length !== 4) return;
+		itemValueRef.current = v;
+		checkComplete({ item: v });
+	}
 
-  /** Populates all 3 boxes from a formatted `"ddd-cc-iiii"` DPCI string (the server's
-   *  canonical `formatDpci` shape) without triggering a resolve — for a caller that
-   *  already knows the value is valid (IID/ISI/PAR's UPC-resolves-DPCI backfill, PII's
-   *  edit-mode seed from the already-loaded pallet). One-time imperative populate, not a reactive
-   *  sync — mirrors `useExpirationDateFields`'s `setFromIso`. Updates the refs directly
-   *  too (not just via the `.value`-watching effect), so an immediately-following manual
-   *  edit of just one box sees the other two correctly without waiting a render. */
-  function setFromDpci(formatted: string) {
-    const [dept, cls, item] = formatted.split('-');
-    deptField.set(dept ?? '');
-    classField.set(cls ?? '');
-    itemField.set(item ?? '');
-    deptValueRef.current = dept ?? '';
-    classValueRef.current = cls ?? '';
-    itemValueRef.current = item ?? '';
-  }
+	/** Populates all 3 boxes from a formatted `"ddd-cc-iiii"` DPCI string (the server's
+	 *  canonical `formatDpci` shape) without triggering a resolve — for a caller that
+	 *  already knows the value is valid (IID/ISI/PAR's UPC-resolves-DPCI backfill, PII's
+	 *  edit-mode seed from the already-loaded pallet). One-time imperative populate, not a reactive
+	 *  sync — mirrors `useExpirationDateFields`'s `setFromIso`. Updates the refs directly
+	 *  too (not just via the `.value`-watching effect), so an immediately-following manual
+	 *  edit of just one box sees the other two correctly without waiting a render. */
+	function setFromDpci(formatted: string) {
+		const [dept, cls, item] = formatted.split('-');
+		deptField.set(dept ?? '');
+		classField.set(cls ?? '');
+		itemField.set(item ?? '');
+		deptValueRef.current = dept ?? '';
+		classValueRef.current = cls ?? '';
+		itemValueRef.current = item ?? '';
+	}
 
-  /** Populates all 3 boxes AND resolves — for a caller that delivers a whole DPCI at once
-   *  outside the interactive chain (a demo button, a `?dpci=` URL param). Accepts either
-   *  the dash-joined display form or plain concatenated digits (matching the server's own
-   *  `parseDpci`, which accepts both). */
-  function loadDpci(input: string) {
-    const digits = input.replace(/-/g, '');
-    const dept = digits.slice(0, 3), cls = digits.slice(3, 5), item = digits.slice(5, 9);
-    deptField.set(dept);
-    classField.set(cls);
-    itemField.set(item);
-    deptValueRef.current = dept;
-    classValueRef.current = cls;
-    itemValueRef.current = item;
-    void resolve(digits);
-  }
+	/** Populates all 3 boxes AND resolves — for a caller that delivers a whole DPCI at once
+	 *  outside the interactive chain (a demo button, a `?dpci=` URL param). Accepts either
+	 *  the dash-joined display form or plain concatenated digits (matching the server's own
+	 *  `parseDpci`, which accepts both). */
+	function loadDpci(input: string) {
+		const digits = input.replace(/-/g, '');
+		const dept = digits.slice(0, 3),
+			cls = digits.slice(3, 5),
+			item = digits.slice(5, 9);
+		deptField.set(dept);
+		classField.set(cls);
+		itemField.set(item);
+		deptValueRef.current = dept;
+		classValueRef.current = cls;
+		itemValueRef.current = item;
+		void resolve(digits);
+	}
 
-  function clear() {
-    deptField.clear();
-    classField.clear();
-    itemField.clear();
-    deptValueRef.current = '';
-    classValueRef.current = '';
-    itemValueRef.current = '';
-    setDpciInvalid(false);
-  }
+	function clear() {
+		deptField.clear();
+		classField.clear();
+		itemField.clear();
+		deptValueRef.current = '';
+		classValueRef.current = '';
+		itemValueRef.current = '';
+		setDpciInvalid(false);
+	}
 
-  /** Escape hatch (Feature 10's own contract for the "genuinely cross-cutting" case) for
-   *  a rejection discovered *outside* this hook's own resolve — e.g. a compound submit
-   *  (PAR's `doSubmit`) whose server-side create call comes back `DPCI_NOT_FOUND` for a
-   *  value that looked valid at its own last resolve (a stale race, not this hook's own
-   *  check failing). Added alongside issue #160's `useUpcField` after finding PARPage.tsx
-   *  called a same-named `setDpciInvalid` here that was never actually declared anywhere
-   *  — a real dead reference that would throw at runtime the one time this exact race
-   *  fires, never caught because no existing e2e test exercises a stale-DPCI submit-time
-   *  rejection. Marks invalid only — a later successful resolve (or `clear()`) is what
-   *  un-marks it, same as every other invalid-wash field in the app. */
-  function markInvalid() {
-    setDpciInvalid(true);
-  }
+	/** Escape hatch (Feature 10's own contract for the "genuinely cross-cutting" case) for
+	 *  a rejection discovered *outside* this hook's own resolve — e.g. a compound submit
+	 *  (PAR's `doSubmit`) whose server-side create call comes back `DPCI_NOT_FOUND` for a
+	 *  value that looked valid at its own last resolve (a stale race, not this hook's own
+	 *  check failing). Added alongside issue #160's `useUpcField` after finding PARPage.tsx
+	 *  called a same-named `setDpciInvalid` here that was never actually declared anywhere
+	 *  — a real dead reference that would throw at runtime the one time this exact race
+	 *  fires, never caught because no existing e2e test exercises a stale-DPCI submit-time
+	 *  rejection. Marks invalid only — a later successful resolve (or `clear()`) is what
+	 *  un-marks it, same as every other invalid-wash field in the app. */
+	function markInvalid() {
+		setDpciInvalid(true);
+	}
 
-  return {
-    deptField, classField, itemField,
-    dpciInvalid, loading,
-    focusDeptField, focusClassField, focusItemField,
-    setFromDpci, loadDpci, clear, markInvalid,
-  };
+	return {
+		deptField,
+		classField,
+		itemField,
+		dpciInvalid,
+		loading,
+		focusDeptField,
+		focusClassField,
+		focusItemField,
+		setFromDpci,
+		loadDpci,
+		clear,
+		markInvalid,
+	};
 }
