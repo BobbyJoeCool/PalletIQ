@@ -1,6 +1,6 @@
 # PalletIQ
 
-A warehouse inventory/pallet-tracking system, built as a portfolio piece from 20 years of real warehouse operations and retail management experience — see [`apps/floor-app/README.md`](apps/floor-app/README.md) for the full story of why this exists and what it does.
+An independent warehouse inventory/pallet-tracking system, built as a portfolio piece and informed by ~9 years in inventory control at a Target distribution center. It is not affiliated with Target and uses synthetic data only — see [`apps/floor-app/README.md`](apps/floor-app/README.md) for the full story of why this exists and what it does.
 
 ## Screenshots
 
@@ -45,6 +45,16 @@ This repository is a **monorepo of independently-versioned pieces**, each with i
 | [`apps/desktop-app/`](apps/desktop-app/) | Manager-facing desktop app (Electron), covering DPCI/Location Setup, Job/Function Assignment, Team Prod Summary, and more — **so far: Electron shell, password login, the Embedded Floor App, the Audit Tool, Location Setup, Job/Function Assignment, Prod Goal / Daily Plan and Team Prod Summary; DPCI Setup and Hung Pallet Resolution are not built yet** | [`apps/desktop-app/README.md`](apps/desktop-app/README.md), [`apps/desktop-app/CHANGELOG.md`](apps/desktop-app/CHANGELOG.md) |
 
 `shared/` (repo root) holds TypeScript types and constants imported by all three — a `Pallet` or a `Location` is defined once, so a data-shape change is a compile error everywhere it's used, not a runtime surprise.
+
+## Status
+
+| | |
+|---|---|
+| **Implemented** | Floor app: badge + PIN login, directed and manual Pull and Put, Pallet ID / Location ID / Item ID lookups, Empty Locations by aisle and by zone, Stage Aisle, holds, IRP and other reports. Desktop app: Electron shell, password login, Embedded Floor App, Audit Tool, Location Setup, Job/Function Assignment, Prod Goal / Daily Plan, Team Prod Summary. Shared Express + Prisma/MySQL API with signed JWTs and reservation locking. |
+| **Tested** | Playwright end-to-end suites for the floor app and the desktop app (desktop tests drive the built Electron app); API unit tests (`npm test` in `api/`) and DB tests (`npm run test:db`). |
+| **Planned** | Desktop: DPCI Setup and Hung Pallet Resolution. See [`Documentation/Roadmap.md`](Documentation/Roadmap.md). |
+
+Runs locally (API + MySQL on a Mac, floor app served over the LAN); it is not hosted.
 
 ## Database query failing unexpectedly?
 
